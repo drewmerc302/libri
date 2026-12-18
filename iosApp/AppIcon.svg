@@ -1,0 +1,12 @@
+<!-- The iOS app icon: the Android launcher icon's bookmark (app/src/main/res/drawable/icon_monochrome.xml, its 512-unit
+     drawing) on white, framed as Android shows it, the middle 72 of the adaptive icon's 108. Libri/Assets.xcassets holds
+     it as a 1024-pixel PNG, made with: rsvg-convert -w 1024 -h 1024 -b white AppIcon.svg | magick - -alpha off AppIcon.png -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512">
+  <rect x="0" y="0" width="512" height="512" fill="#FFFFFF"/>
+  <path fill="#000000" fill-rule="evenodd" d="M150,-168 L362,-168 L362,392 L256,322 L150,392 Z
+    M198,184 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0 Z
+    M282,184 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0 Z
+    M238.42,217.95 Q256,237.13 273.58,217.95 A6,6 0 0,1 282.42,226.05 Q256,254.88 229.58,226.05 A6,6 0 0,1 238.42,217.95 Z"/>
+  <path fill="none" stroke="#000000" stroke-width="18" stroke-linecap="round" d="M156,250 Q104,236 96,190"/>
+  <path fill="none" stroke="#000000" stroke-width="18" stroke-linecap="round" d="M356,250 Q408,264 420,310"/>
+</svg>

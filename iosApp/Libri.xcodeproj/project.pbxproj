@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		03A4BDFBEA7EFDFE055A8D3C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A145883DCFFA39CFC4956D8D /* Assets.xcassets */; };
 		1FC44FA0107EB964C1EB3F7E /* TranslationBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D925312F1A86DAA4D838E075 /* TranslationBridge.swift */; };
 		75940CF1AA20214213EC42CA /* assets in Resources */ = {isa = PBXBuildFile; fileRef = DD28575EA13E67B4D67F9DBE /* assets */; };
 		8418AB78731F34525AE41C61 /* LibriApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E69431A8934C37A430BB8DF /* LibriApp.swift */; };
@@ -16,6 +17,7 @@
 		1290D7EE67975CEB5724B7BE /* Libri.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Libri.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8E69431A8934C37A430BB8DF /* LibriApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibriApp.swift; sourceTree = "<group>"; };
 		9CE6DD8DB22BF417B4399729 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		A145883DCFFA39CFC4956D8D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D925312F1A86DAA4D838E075 /* TranslationBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationBridge.swift; sourceTree = "<group>"; };
 		DD28575EA13E67B4D67F9DBE /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; name = assets; path = ../app/src/main/assets; sourceTree = SOURCE_ROOT; };
 		E6A368A53BB47B43385EF639 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
@@ -42,6 +44,7 @@
 		1248753FC6BF535938EB735E /* Libri */ = {
 			isa = PBXGroup;
 			children = (
+				A145883DCFFA39CFC4956D8D /* Assets.xcassets */,
 				9CE6DD8DB22BF417B4399729 /* Info.plist */,
 				8E69431A8934C37A430BB8DF /* LibriApp.swift */,
 				D925312F1A86DAA4D838E075 /* TranslationBridge.swift */,
@@ -152,6 +155,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				03A4BDFBEA7EFDFE055A8D3C /* Assets.xcassets in Resources */,
 				75940CF1AA20214213EC42CA /* assets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
