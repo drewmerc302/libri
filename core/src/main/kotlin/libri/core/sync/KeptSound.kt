@@ -1,13 +1,7 @@
 package libri.core.sync
 
-import java.io.File
-import java.io.IOException
-import java.io.RandomAccessFile
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.locks.ReentrantLock
+import libri.core.port.*
+import libri.engine.port.*
 
 /**
  * The search's sound (SyncSound) over any decoder, keeping what it decoded in `keep` (two bytes a sample at its place on
@@ -133,7 +127,7 @@ class KeptSound(
     }
 
     private fun write(file: RandomAccessFile, from: Long, x: ShortArray) {
-        val bytes = ByteBuffer.allocate(x.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+        val bytes = ByteBuffers.allocate(x.size * 2).order(ByteOrders.LITTLE_ENDIAN)
         bytes.asShortBuffer().put(x)
         val channel = file.channel
         var at = from * 2
@@ -141,7 +135,7 @@ class KeptSound(
     }
 
     private fun readBack(file: RandomAccessFile, from: Long, count: Int): ShortArray {
-        val bytes = ByteBuffer.allocate(count * 2).order(ByteOrder.LITTLE_ENDIAN)
+        val bytes = ByteBuffers.allocate(count * 2).order(ByteOrders.LITTLE_ENDIAN)
         val channel = file.channel
         var at = from * 2
         while (bytes.hasRemaining()) {

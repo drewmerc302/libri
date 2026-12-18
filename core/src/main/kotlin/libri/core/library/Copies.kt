@@ -1,7 +1,8 @@
 package libri.core.library
 
 import libri.core.util.JS_SPACE
-import java.text.Normalizer
+import libri.core.port.*
+import libri.engine.port.*
 
 /*
  * Another file of a book already on the shelf (another format, another folder). Before adding, only the file name is

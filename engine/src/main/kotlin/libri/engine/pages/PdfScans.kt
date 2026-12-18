@@ -1,8 +1,11 @@
 package libri.engine.pages
 
+import libri.engine.port.*
+import kotlin.jvm.JvmField
+import kotlin.concurrent.Volatile
+
 import libri.engine.io.ByteSource
-import java.io.ByteArrayOutputStream
-import java.util.IdentityHashMap
+import libri.engine.io.Limits
 
 /** A page of a PDF that is nothing but one photo: where the photo's bytes are in the file, and its size. */
 class ScanPicture(
@@ -53,56 +56,58 @@ class PdfScans(source: ByteSource) {
     fun pictureIfRead(page: Int): ScanPicture? = if (!read || noScans) null else picture(page)
 
     /** The photo that is page `page`, or null when the page must be drawn by the PDF engine. Cheap to ask again: answers are kept. */
-    @Synchronized
     fun picture(page: Int): ScanPicture? {
-        if (answers.containsKey(page)) return answers[page]
-        val f = file ?: return null
-        f.trim()
-        val answer = try { check(f, page) } catch (e: PdfBroken) { errors++; null } catch (e: RuntimeException) { errors++; null } catch (e: StackOverflowError) { errors++; null } catch (e: OutOfMemoryError) { errors++; null }
-        answers[page] = answer
-        return answer
+        synchronized(this) {
+            if (answers.containsKey(page)) return answers[page]
+            val f = file ?: return null
+            f.trim()
+            val answer = try { check(f, page) } catch (e: PdfBroken) { errors++; null } catch (e: RuntimeException) { errors++; null } catch (e: StackOverflowError) { errors++; null } catch (e: OutOfMemoryError) { errors++; null }
+            answers[page] = answer
+            return answer
+        }
     }
 
     /** Every page's size in points as the PDF engine shows it, width then height; null unless every one of `pageCount` reads. */
-    @Synchronized
     fun pageSizes(pageCount: Int): FloatArray? {
-        val f = file ?: return null
-        f.trim()
-        val out = FloatArray(pageCount * 2)
-        var n = 0
-        val seen = IdentityHashMap<PdfDict, Boolean>()
-        // A node and what its pages inherit from it; false when the tree is not as it must be.
-        fun walk(node: PdfDict, media: Any?, crop: Any?, rotate: Any?, depth: Int): Boolean {
-            if (depth > 64 || seen.put(node, true) != null) return false
-            val m = node["MediaBox"] ?: media
-            val c = node["CropBox"] ?: crop
-            val r = node["Rotate"] ?: rotate
-            if (f.name(node["Type"]) == "Page" || node["Kids"] == null) {
-                if (n >= pageCount) return false
-                val turn = f.number(r)?.toInt() ?: 0
-                val box = boxOf(f, PdfFile.Page(node, null, f.array(m), f.array(c), turn)) ?: return false
-                val unit = f.number(node["UserUnit"])?.takeIf { it > 0 } ?: 1.0
-                var w = (box[2] - box[0]) * unit
-                var h = (box[3] - box[1]) * unit
-                if ((turn % 360 + 360) % 180 == 90) { val k = w; w = h; h = k }
-                out[n * 2] = w.toFloat()
-                out[n * 2 + 1] = h.toFloat()
-                n++
+        synchronized(this) {
+            val f = file ?: return null
+            f.trim()
+            val out = FloatArray(pageCount * 2)
+            var n = 0
+            val seen = HashMap<PdfDict, Boolean>()  // iOS port: PdfDict has identity equality
+            // A node and what its pages inherit from it; false when the tree is not as it must be.
+            fun walk(node: PdfDict, media: Any?, crop: Any?, rotate: Any?, depth: Int): Boolean {
+                if (depth > Limits.PDF_NESTING || seen.put(node, true) != null) return false
+                val m = node["MediaBox"] ?: media
+                val c = node["CropBox"] ?: crop
+                val r = node["Rotate"] ?: rotate
+                if (f.name(node["Type"]) == "Page" || node["Kids"] == null) {
+                    if (n >= pageCount) return false
+                    val turn = f.number(r)?.toInt() ?: 0
+                    val box = boxOf(f, PdfFile.Page(node, null, f.array(m), f.array(c), turn)) ?: return false
+                    val unit = f.number(node["UserUnit"])?.takeIf { it > 0 } ?: 1.0
+                    var w = (box[2] - box[0]) * unit
+                    var h = (box[3] - box[1]) * unit
+                    if ((turn % 360 + 360) % 180 == 90) { val k = w; w = h; h = k }
+                    out[n * 2] = w.toFloat()
+                    out[n * 2 + 1] = h.toFloat()
+                    n++
+                    return true
+                }
+                val kids = f.array(node["Kids"]) ?: return false
+                for (k in kids) if (!walk(f.dict(k) ?: return false, m, c, r, depth + 1)) return false
                 return true
             }
-            val kids = f.array(node["Kids"]) ?: return false
-            for (k in kids) if (!walk(f.dict(k) ?: return false, m, c, r, depth + 1)) return false
-            return true
+            return try {
+                val tree = f.dict(f.dict(f.trailer["Root"])?.get("Pages")) ?: return null
+                if (walk(tree, null, null, null, 0) && n == pageCount) out else null
+            } catch (e: PdfBroken) { null } catch (e: RuntimeException) { null } catch (e: StackOverflowError) { null } catch (e: OutOfMemoryError) { null }
         }
-        return try {
-            val tree = f.dict(f.dict(f.trailer["Root"])?.get("Pages")) ?: return null
-            if (walk(tree, null, null, null, 0) && n == pageCount) out else null
-        } catch (e: PdfBroken) { null } catch (e: RuntimeException) { null } catch (e: StackOverflowError) { null } catch (e: OutOfMemoryError) { null }
     }
 
     /** How many of the file's objects, and of its object streams decoded, are kept now. */
-    val objectsKept: Int @Synchronized get() = file?.objectsKept ?: 0
-    val streamsKept: Int @Synchronized get() = file?.streamsKept ?: 0
+    val objectsKept: Int get() = synchronized(this) { file?.objectsKept ?: 0 }
+    val streamsKept: Int get() = synchronized(this) { file?.streamsKept ?: 0 }
 
     /** Ten pages through the book, the first and the last among them (every page of a short one). */
     private fun sample(pageCount: Int): List<Int> =

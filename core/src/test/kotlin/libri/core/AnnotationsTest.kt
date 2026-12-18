@@ -18,8 +18,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Calendar
-import java.util.TimeZone
+import libri.core.port.Calendar
+import libri.core.port.TimeZone
 
 /** test/annotations.test.ts. */
 class AnnotationsTest {
@@ -92,7 +92,7 @@ class HighlightsExportTest {
     private val zone = TimeZone.getDefault()
     private fun day(d: Int): Long = Calendar.getInstance(zone).run {
         clear()
-        set(2026, Calendar.NOVEMBER, d, 12, 0, 0)
+        set(2026, 10, d, 12, 0, 0)
         timeInMillis
     }
 

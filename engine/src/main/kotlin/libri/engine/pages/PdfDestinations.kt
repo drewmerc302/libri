@@ -1,5 +1,8 @@
 package libri.engine.pages
 
+import libri.engine.io.Limits
+import libri.engine.port.*
+
 /**
  * Where a PDF's destinations lead, as a page from 0, or -1 when nowhere in this file: a direct destination, a
  * dictionary holding one, or a name looked up in the /Names /Dests tree or the older /Dests dictionary. Loops and broken
@@ -130,7 +133,7 @@ internal class PdfDestinations(private val f: PdfFile) {
     private fun latin1(b: ByteArray): String = String(b, Charsets.ISO_8859_1)
 
     private companion object {
-        const val MAX_DEPTH = 64
+        const val MAX_DEPTH = Limits.PDF_NESTING
         /** Named destinations pointing at other names: a few hops at most. */
         const val MAX_HOPS = 8
         const val MAX_NODES = 2_000_000

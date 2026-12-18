@@ -1,5 +1,8 @@
 package libri.core.reader
 
+import libri.core.port.*
+import libri.engine.port.*
+
 /*
  * Fine print: printed-looking ink drawn by a shader (app/ink/Shaders.kt) with these numbers; inkFilter is the same
  * steps as SVG markup, the reference the shader follows. Only the letters' alpha changes, so the text keeps its color.

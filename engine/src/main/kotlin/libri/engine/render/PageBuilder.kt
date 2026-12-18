@@ -1,5 +1,7 @@
 package libri.engine.render
 
+import libri.engine.port.*
+
 import libri.engine.css.Style
 import libri.engine.layout.Bidi
 import libri.engine.layout.ChapterLayout
@@ -56,7 +58,7 @@ object PageBuilder {
     }
 
     // Where the words of a bidi row stand ([Bidi.positions]); one array per thread, reused.
-    private val placedBy = ThreadLocal.withInitial { FloatArray(64) }
+    private val placedBy = perThread { FloatArray(64) }
 
     /** One row's words, with their underlines and lines through. */
     private fun text(l: ChapterLayout, words: WordCache, row: Int, rowX: Float, base: Float, into: DisplayList) {

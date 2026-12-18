@@ -1,5 +1,8 @@
 package libri.core.sync
 
+import libri.core.port.*
+import libri.engine.port.*
+
 /**
  * An audiobook's files laid end to end as one stretch of sound, from their lengths in ms as the record holds them. The
  * search counts the same stretch in 16 kHz samples, 16 a millisecond, so the two never disagree.

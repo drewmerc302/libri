@@ -1,5 +1,9 @@
 package libri.core.sync
 
+import libri.core.port.*
+import libri.engine.port.*
+import kotlin.concurrent.Volatile
+
 /** Raised by [VoiceQueue.read] when the voice has failed three sentences in a row: it has stopped answering. */
 class VoiceStopped : RuntimeException("the voice stopped answering")
 

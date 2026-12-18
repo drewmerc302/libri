@@ -1,8 +1,8 @@
 package libri.engine.text
 
+import libri.engine.port.*
+
 import libri.engine.util.IntList
-import java.text.BreakIterator
-import java.text.CharacterIterator
 
 /**
  * Where a line may end. Latin, Greek and Cyrillic text is handled here by a few plain rules (after spaces, after a
@@ -10,8 +10,7 @@ import java.text.CharacterIterator
  * Unicode tables ship.
  */
 class BreakFinder {
-    private var iterator: BreakIterator? = null
-    private val view = CharsView()
+    private var breaker: LineBreaker? = null
 
     /**
      * Finds the breaks in text[0, length). Adds to `at` each index a line may start at (so a break lies just
@@ -44,18 +43,13 @@ class BreakFinder {
     }
 
     private fun platformBreaks(text: CharArray, length: Int, at: IntList, kind: IntList) {
-        val it = iterator ?: BreakIterator.getLineInstance().also { iterator = it }
-        view.set(text, length)
-        it.setText(view)
-        var b = it.first()
-        b = it.next()
-        while (b != BreakIterator.DONE && b < length) {
+        val it = breaker ?: LineBreaker().also { breaker = it }
+        it.breaks(text, length) { b ->
             // Not after a soft hyphen: the paragraph draws a hyphen only at its own hyphenation points.
             if (text[b - 1] != '­') {
                 at.add(b)
                 kind.add(if (text[b - 1] == '\n') MUST else ALLOWED)
             }
-            b = it.next()
         }
     }
 
@@ -65,24 +59,6 @@ class BreakFinder {
     private fun isSimple(c: Char): Boolean {
         val code = c.code
         return code < 0x0530 || (code in 0x1E00..0x1FFF) || (code in 0x2010..0x203A) || code == 0x20AC || code == 0x2122
-    }
-
-    /** A CharacterIterator over a char array, so the platform's breaker reads our buffer in place. */
-    private class CharsView : CharacterIterator {
-        private var chars = CharArray(0)
-        private var end = 0
-        private var pos = 0
-        fun set(text: CharArray, length: Int) { chars = text; end = length; pos = 0 }
-        override fun first(): Char { pos = 0; return current() }
-        override fun last(): Char { pos = if (end > 0) end - 1 else 0; return current() }
-        override fun current(): Char = if (pos in 0 until end) chars[pos] else CharacterIterator.DONE
-        override fun next(): Char { if (pos < end - 1) { pos++; return chars[pos] }; pos = end; return CharacterIterator.DONE }
-        override fun previous(): Char { if (pos > 0) { pos--; return chars[pos] }; return CharacterIterator.DONE }
-        override fun setIndex(position: Int): Char { pos = position; return current() }
-        override fun getBeginIndex(): Int = 0
-        override fun getEndIndex(): Int = end
-        override fun getIndex(): Int = pos
-        override fun clone(): Any = CharsView().also { it.chars = chars; it.end = end; it.pos = pos }
     }
 
     companion object {

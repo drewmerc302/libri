@@ -1,5 +1,8 @@
 package libri.engine.book
 
+import libri.engine.port.*
+import kotlin.jvm.JvmField
+
 import libri.engine.io.Decode
 import libri.engine.place.Cfi
 import libri.engine.text.TextLanguage

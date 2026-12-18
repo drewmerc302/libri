@@ -1,6 +1,7 @@
 package libri.core.reader
 
-import java.math.BigDecimal
+import libri.core.port.*
+import libri.engine.port.*
 
 /*
  * Paper and ink, any paper with any ink: a paper is noise tiles (TileSpec, drawn by app/ink) and washes. Light pages get

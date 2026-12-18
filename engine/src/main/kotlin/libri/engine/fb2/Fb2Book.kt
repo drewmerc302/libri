@@ -1,5 +1,7 @@
 package libri.engine.fb2
 
+import libri.engine.port.*
+
 import libri.engine.book.BookDetails
 import libri.engine.book.ContentsEntry
 import libri.engine.book.TextBook
@@ -11,9 +13,6 @@ import libri.engine.util.Interner
 import libri.engine.xml.Dom
 import libri.engine.xml.Name
 import libri.engine.xml.XmlParser
-import java.io.ByteArrayOutputStream
-import java.nio.charset.Charset
-import java.util.Base64
 
 /**
  * FictionBook 2 (and FBZ), from the format's public schema. Each child of the first body becomes a chapter, each further

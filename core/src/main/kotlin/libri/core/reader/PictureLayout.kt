@@ -3,6 +3,9 @@ package libri.core.reader
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import libri.core.port.*
+import libri.engine.port.*
+import kotlin.jvm.JvmField
 
 /**
  * How a PDF or comic is laid out at zoom 1, in the page view's pixels: turned, screens of one or two pages; scrolled,

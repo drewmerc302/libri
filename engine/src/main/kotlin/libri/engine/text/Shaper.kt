@@ -1,5 +1,8 @@
 package libri.engine.text
 
+import libri.engine.port.*
+import kotlin.jvm.JvmField
+
 /** Turns a run of characters in one face into glyphs, in em (1.0 = the font size), so one answer serves every type size. */
 interface Shaper {
     /** Shapes text[start, end), all in one direction, in `face`, into `out`; returns the run's advance. */

@@ -25,8 +25,8 @@ import libri.core.stats.periodTitle
 import libri.core.stats.stillShared
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.util.Calendar
-import java.util.TimeZone
+import libri.core.port.Calendar
+import libri.core.port.TimeZone
 
 /** The finished books and audiobooks: a fixed time zone, so the days are exact. */
 private val ZONE: TimeZone = TimeZone.getTimeZone("Europe/Bucharest")

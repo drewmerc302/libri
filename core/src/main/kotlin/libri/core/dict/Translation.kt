@@ -1,8 +1,8 @@
 package libri.core.dict
 
 import libri.core.util.jsTrim
-import java.text.Collator
-import java.util.Locale
+import libri.core.port.*
+import libri.engine.port.*
 
 /* Translating a selection: its language, the target, the missing language files. ML Kit does the translating. */
 

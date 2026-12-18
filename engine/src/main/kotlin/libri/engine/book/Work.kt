@@ -1,5 +1,7 @@
 package libri.engine.book
 
+import libri.engine.port.*
+
 /**
  * Where work runs. The engine never makes a thread itself: the app hands it these, and a test hands it one that runs
  * everything at once, in order. The main thread draws what is ready and nothing else.
@@ -12,7 +14,7 @@ interface Work {
     fun background(task: Runnable)
 
     /** How many [background] threads there are: every core but the two left to the screen and the reading thread, at least two. */
-    val spare: Int get() = maxOf(2, Runtime.getRuntime().availableProcessors() - 2)
+    val spare: Int get() = maxOf(2, availableProcessors() - 2)
 
     /** The main thread: only to hand a finished result to the screen. */
     fun main(task: Runnable)

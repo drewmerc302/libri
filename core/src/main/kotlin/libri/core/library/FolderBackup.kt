@@ -5,10 +5,8 @@ import libri.core.platform.Files
 import libri.core.platform.FolderRef
 import libri.core.platform.Storage
 import libri.core.util.Json
-import java.io.File
-import java.nio.ByteBuffer
-import java.util.Calendar
-import java.util.TimeZone
+import libri.core.port.*
+import libri.engine.port.*
 
 /*
  * The automatic backup that outlives the app: uninstalling takes the database and the app's own backup, so a library
@@ -88,7 +86,7 @@ private fun readAll(files: Files, ref: FileRef): ByteArray? = try {
     files.open(ref.uri)?.use { c ->
         val size = c.size()
         if (size > Int.MAX_VALUE) return@use null
-        val buffer = ByteBuffer.allocate(size.toInt())
+        val buffer = ByteBuffers.allocate(size.toInt())
         while (buffer.hasRemaining() && c.read(buffer) >= 0) Unit
         buffer.array().copyOf(buffer.position())
     }

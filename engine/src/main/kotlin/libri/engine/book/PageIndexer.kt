@@ -1,5 +1,8 @@
 package libri.engine.book
 
+import libri.engine.port.*
+import kotlin.concurrent.Volatile
+
 import libri.engine.cache.PageIndex
 import libri.engine.io.BookError
 import libri.engine.layout.ChapterLayout
@@ -8,7 +11,6 @@ import libri.engine.layout.LayoutSpec
 import libri.engine.layout.LayoutStopped
 import libri.engine.text.Hyphenator
 import libri.engine.xml.Name
-import java.io.IOException
 
 /**
  * Lays out the chapters a page index lacks on the background threads, each worker a [BookSession] of its own, and hands

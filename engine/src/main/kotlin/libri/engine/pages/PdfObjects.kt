@@ -1,10 +1,10 @@
 package libri.engine.pages
 
+import libri.engine.port.*
+import kotlin.jvm.JvmField
+
 import libri.engine.io.ByteSource
-import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.util.zip.DataFormatException
-import java.util.zip.Inflater
+import libri.engine.io.Limits
 
 /*
  * The smallest reader of a PDF's objects that PdfScans, PdfOutline and PdfLinks need: the cross-reference (table,
@@ -12,7 +12,7 @@ import java.util.zip.Inflater
  * tree with what pages inherit. Written from ISO 32000-1, 7.3 to 7.8. Anything it cannot follow throws PdfBroken.
  */
 
-internal class PdfBroken(why: String) : Exception(why, null, false, false)
+internal class PdfBroken(why: String) : QuietException(why)
 
 internal class PdfName(@JvmField val name: String) {
     override fun equals(other: Any?): Boolean = other is PdfName && other.name == name
@@ -45,7 +45,7 @@ internal class ArrayBytes(private val a: ByteArray) : PdfBytes {
 /** A file read in 16 KB blocks, the last eight kept. */
 internal class FileBytes(private val source: ByteSource) : PdfBytes {
     override val size: Long = source.size
-    private val blocks = LinkedHashMap<Long, ByteArray>(16, 0.75f, true)
+    private val blocks = lruMap<Long, ByteArray>(16)
     /** The block read last: almost every byte asked for is in it (no lookup, no boxing per byte). */
     private var lastN = -1L
     private var last: ByteArray? = null
@@ -110,7 +110,7 @@ internal class PdfLexer(private val b: PdfBytes, var pos: Long) {
 
     /** The next object, a word (keyword or operator), or null at the end. `depth` guards against nesting without end. */
     fun next(depth: Int = 0): Any? {
-        if (depth > 64) throw PdfBroken("nested too deep")
+        if (depth > Limits.PDF_NESTING) throw PdfBroken("nested too deep")
         skipSpace()
         val c = b.at(pos)
         if (c < 0) return END
@@ -302,7 +302,7 @@ internal class PdfFile(source: ByteSource) {
     private val packed = HashMap<Int, Long>()
     private val cache = HashMap<Int, Any?>()
     /** Object streams decoded, the most recently used last; at most [MOST_STREAMS] kept. */
-    private val streams = LinkedHashMap<Int, Pair<IntArray, ByteArray>>(8, 0.75f, true)
+    private val streams = lruMap<Int, Pair<IntArray, ByteArray>>(8)
 
     val objectsKept: Int get() = cache.size
     val streamsKept: Int get() = streams.size
@@ -389,7 +389,7 @@ internal class PdfFile(source: ByteSource) {
         var left = index
         var depth = 0
         while (true) {
-            if (++depth > 64) throw PdfBroken("the page tree goes too deep")
+            if (++depth > Limits.PDF_NESTING) throw PdfBroken("the page tree goes too deep")
             node["Resources"]?.let { resources = it }
             node["MediaBox"]?.let { media = it }
             node["CropBox"]?.let { crop = it }
@@ -415,11 +415,22 @@ internal class PdfFile(source: ByteSource) {
 
     private fun load(num: Int): Any? {
         if (cache.containsKey(num)) return cache[num]
+        // Reading one object can mean reading another first (a stream's /Length, the object stream an object is packed in):
+        // a file chaining thousands of them is broken, not followed to a stack overflow.
+        if (loading >= Limits.PDF_REFERENCES) throw PdfBroken("objects lead to objects too deep")
         cache[num] = null // a reference to itself while it is read ends as null
-        val value = offsets[num]?.let { readAt(it, num) } ?: packed[num]?.let { readPacked(num, (it ushr 32).toInt(), (it and 0xFFFFFFFFL).toInt()) }
+        loading++
+        val value = try {
+            offsets[num]?.let { readAt(it, num) } ?: packed[num]?.let { readPacked(num, (it ushr 32).toInt(), (it and 0xFFFFFFFFL).toInt()) }
+        } finally {
+            loading--
+        }
         cache[num] = value
         return value
     }
+
+    /** How many objects are being read, one inside another. */
+    private var loading = 0
 
     /** "num gen obj <object> [stream … endstream] endobj" at a position. */
     private fun readAt(offset: Long, expect: Int): Any? {

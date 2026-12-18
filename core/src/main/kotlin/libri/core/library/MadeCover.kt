@@ -88,7 +88,7 @@ private val TITLE_ROOM: Map<String, Double> = mapOf(
 )
 
 private val SPACES = Regex("$JS_SPACE+")
-private val LETTER_OR_DIGIT = Regex("[\\p{L}\\p{N}]")
+private val LETTER_OR_DIGIT = Regex("[\\p{L}\\p{Nd}\\p{Nl}\\p{No}]")
 
 /** Lines of about `perLine` letters, broken between words; past five lines it ends in an ellipsis. */
 fun wrapTitle(title: String, perLine: Int): List<String> {

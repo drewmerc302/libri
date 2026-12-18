@@ -1,5 +1,8 @@
 package libri.core.audio
 
+import libri.core.port.*
+import libri.engine.port.*
+
 /*
  * MP4 / M4B audiobook metadata: duration, chapters (QuickTime 'chap' text track, else Nero 'chpl'), iTunes 'ilst' tags
  * and where the cover sits. The media data is never loaded: top-level boxes are walked by their headers, 'moov' is read

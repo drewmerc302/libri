@@ -24,16 +24,9 @@ import libri.core.util.JS_SPACE
 import libri.core.util.jsTrim
 import libri.core.util.keepUnknown
 import libri.core.util.keyedQueue
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.IOException
-import java.net.URLDecoder
-import java.nio.ByteBuffer
-import java.nio.channels.FileChannel
-import java.text.Collator
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.locks.ReentrantLock
-import kotlin.concurrent.withLock
+import libri.core.port.*
+import libri.engine.port.*
+import kotlin.concurrent.Volatile
 
 /*
  * The library of books: imports, covers, folders and reading progress, stored as libri.core.model's records. Every call
@@ -124,7 +117,7 @@ private fun anyCase(word: String): String =
 
 private val PARTS = Regex("$JS_SPACE+--$JS_SPACE+")
 private val ANNAS_ARCHIVE = Regex("${anyCase("anna")}['’]${anyCase("s")} ${anyCase("archive")}\\z")
-private val NOT_LETTERS_OR_DIGITS = Regex("[^\\p{L}\\p{N}]")
+private val NOT_LETTERS_OR_DIGITS = Regex("[^\\p{L}\\p{Nd}\\p{Nl}\\p{No}]")
 private val JUNK_PDF_TITLE = Regex(
     "(${anyCase("untitled")}|${anyCase("document")}$JS_SPACE*[0-9]*|${anyCase("microsoft")} (${anyCase("word")}|${anyCase("powerpoint")}|${anyCase("excel")})" +
         "(?![A-Za-z0-9_])[^\\n\\r\\u2028\\u2029]*|${anyCase("slide")}$JS_SPACE*[0-9]+)",
@@ -695,7 +688,7 @@ class Library(
     private fun readHead(ref: FileRef): ByteArray {
         val channel = files.open(ref.uri) ?: throw IOException(NOT_OPENED)
         channel.use {
-            val head = ByteBuffer.allocate(SNIFF_BYTES)
+            val head = ByteBuffers.allocate(SNIFF_BYTES)
             while (head.hasRemaining()) {
                 if (it.read(head, head.position().toLong()) <= 0) break
             }

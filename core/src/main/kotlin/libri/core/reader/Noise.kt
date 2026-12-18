@@ -1,5 +1,8 @@
 package libri.core.reader
 
+import libri.core.port.*
+import libri.engine.port.*
+
 /*
  * Paper textures from tileable value noise, baked once per theme and size off the main thread (app/ink/PaperPainter).
  * Fields are 32-bit floats, the sums between them doubles, the pixels clamped to bytes: the tiles depend on it.

@@ -1,5 +1,7 @@
 package libri.engine.css
 
+import libri.engine.port.*
+
 /**
  * The engine's own sheet: what HTML elements look like before a book says anything. Written for books,
  * from the HTML standard's rendering section: block elements, headings, lists, quotes, emphasis.

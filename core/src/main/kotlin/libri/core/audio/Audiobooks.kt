@@ -23,13 +23,13 @@ import libri.core.util.JS_SPACE
 import libri.core.util.jsTrim
 import libri.core.util.keepUnknown
 import libri.core.util.keyedQueue
-import java.nio.ByteBuffer
-import java.nio.channels.FileChannel
-import java.text.Collator
+import libri.core.port.*
+import libri.engine.port.*
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.concurrent.Volatile
 
 /*
  * Audiobooks: an M4B (or MP3/M4A) file, or a folder of MP3 files. Records are stored in the `audiobooks` store; keep
@@ -95,7 +95,7 @@ fun isPlainChapterTitle(title: String, number: Int): Boolean {
 private val TITLE_ONCE = Regex(
     "(.+?)$JS_SPACE*(?::$JS_SPACE*|$JS_SPACE[-–—]$JS_SPACE*|\\($JS_SPACE*)(.+?)(?:,?$JS_SPACE*(?:[bB][oO][oO][kK]|[vV][oO][lL][uU][mM][eE]|[vV][oO][lL]\\.?|[pP][aA][rR][tT]|#)$JS_SPACE*[0-9]+)?$JS_SPACE*\\)?$JS_SPACE*",
 )
-private val NOT_LETTERS = Regex("[^\\p{L}\\p{N}]+")
+private val NOT_LETTERS = Regex("[^\\p{L}\\p{Nd}\\p{Nl}\\p{No}]+")
 
 /** A title that repeats itself as its series ("The Hollows: The Hollows, Book 1") as the title once; others as they are. */
 fun titleOnce(title: String): String {
@@ -457,7 +457,7 @@ class Audiobooks(
     /** Bytes `start` until `end` of a file, or fewer at its end. */
     private fun readRange(channel: FileChannel, start: Long, end: Long): ByteArray {
         val length = max(0L, end - start).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        val buffer = ByteBuffer.allocate(length)
+        val buffer = ByteBuffers.allocate(length)
         var at = start
         while (buffer.hasRemaining()) {
             val n = channel.read(buffer, at)

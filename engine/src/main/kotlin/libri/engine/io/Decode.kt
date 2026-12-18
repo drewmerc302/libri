@@ -1,6 +1,8 @@
 package libri.engine.io
 
-import java.nio.charset.Charset
+import libri.engine.port.*
+import kotlin.jvm.JvmField
+
 
 /**
  * Bytes of a text entry to chars, by what the file itself says: a byte-order mark, its XML declaration, an HTML meta's
@@ -31,7 +33,7 @@ object Decode {
     /** The charset the file names, when Java knows it; ISO-8859-1 and ASCII are taken as windows-1252, as browsers take them. */
     private fun named(bytes: ByteArray): Charset? {
         val name = declaredEncoding(bytes) ?: return null
-        val charset = try { Charset.forName(name) } catch (e: Exception) { return null }
+        val charset = try { charsetForName(name) } catch (e: Exception) { return null }
         return if (charset == Charsets.ISO_8859_1 || charset == Charsets.US_ASCII) WESTERN ?: charset else charset
     }
 
@@ -133,6 +135,6 @@ object Decode {
         return if (e > a) head.substring(a, e) else null
     }
 
-    private val WESTERN: Charset? = try { Charset.forName("windows-1252") } catch (e: Exception) { null }
-    private val CYRILLIC: Charset? = try { Charset.forName("windows-1251") } catch (e: Exception) { null }
+    private val WESTERN: Charset? = try { charsetForName("windows-1252") } catch (e: Exception) { null }
+    private val CYRILLIC: Charset? = try { charsetForName("windows-1251") } catch (e: Exception) { null }
 }

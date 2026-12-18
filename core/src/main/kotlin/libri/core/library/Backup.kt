@@ -4,18 +4,9 @@ import libri.core.platform.Files
 import libri.core.platform.Storage
 import libri.core.reader.Timers
 import libri.core.util.Json
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
-import java.io.OutputStream
-import java.nio.file.StandardCopyOption
-import java.util.Base64
-import java.util.Calendar
-import java.util.TimeZone
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.locks.ReentrantLock
-import kotlin.concurrent.withLock
+import libri.core.port.*
+import libri.engine.port.*
+import kotlin.concurrent.Volatile
 
 /*
  * A copy of the library's records outside the database, in the app's files, in case the database is lost. Written to
@@ -69,13 +60,10 @@ private fun appFile(files: Files, path: String): File {
 fun writeWhole(file: File, bytes: ByteArray) {
     val dir = file.absoluteFile.parentFile
     dir.mkdirs()
-    val part = File.createTempFile(file.name + ".", ".part", dir)
+    val part = createTempFile(file.name + ".", ".part", dir)
     try {
-        FileOutputStream(part).use { out ->
-            out.write(bytes)
-            out.fd.sync()
-        }
-        java.nio.file.Files.move(part.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        writeSynced(part, bytes)
+        moveReplacing(part, file)
     } finally {
         part.delete()
     }
@@ -508,7 +496,7 @@ class NewerLibraryFile : IllegalArgumentException("This library file was made by
 
 /** Everything Libri keeps as one file (not the books themselves); a cover as {"$blob": base64, "type": …}. */
 fun exportLibrary(storage: Storage, files: Files, now: () -> Long = System::currentTimeMillis, leaveOut: ((store: String, key: String) -> Boolean)? = null): ByteArray =
-    ByteArrayOutputStream().also { exportLibraryTo(storage, files, it, now, leaveOut) }.toByteArray()
+    ByteArrayOutputStream().also { exportLibraryTo(storage, files, it.asOutputStream(), now, leaveOut) }.toByteArray()
 
 /**
  * [exportLibrary] streamed to `out`, one record or cover at a time: built whole, a large library with base64 covers

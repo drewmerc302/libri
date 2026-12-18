@@ -1,5 +1,8 @@
 package libri.engine.css
 
+import libri.engine.port.*
+import kotlin.jvm.JvmField
+
 /** The properties the engine reads, by number. A property not listed here is dropped when a sheet is parsed. */
 object Prop {
     const val DISPLAY = 0

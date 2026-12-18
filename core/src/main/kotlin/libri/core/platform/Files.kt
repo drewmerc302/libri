@@ -1,7 +1,7 @@
 package libri.core.platform
 
-import java.io.File
-import java.nio.channels.FileChannel
+import libri.core.port.*
+import libri.engine.port.*
 
 /** A file the reader picked or a scan found, read in place under a lasting permission. `uri` is the platform's. */
 class FileRef(

@@ -1,5 +1,8 @@
 package libri.engine.xml
 
+import libri.engine.port.*
+import kotlin.jvm.JvmField
+
 import libri.engine.util.Interner
 import libri.engine.util.grown
 

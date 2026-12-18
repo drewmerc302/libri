@@ -1,5 +1,7 @@
 package libri.engine.text
 
+import libri.engine.port.*
+
 /** Which language a book's text is in, checked against what the book says: the text decides only when it plainly disagrees. */
 object TextLanguage {
     /** The scripts told apart, by their letters. */

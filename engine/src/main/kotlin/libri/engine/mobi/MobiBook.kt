@@ -1,5 +1,7 @@
 package libri.engine.mobi
 
+import libri.engine.port.*
+
 import libri.engine.book.BookDetails
 import libri.engine.book.ContentsEntry
 import libri.engine.book.TextBook
@@ -13,7 +15,6 @@ import libri.engine.mobi.Huffman.Companion.u32
 import libri.engine.util.Interner
 import libri.engine.xml.Dom
 import libri.engine.xml.Name
-import java.nio.charset.Charset
 
 /**
  * A MOBI or AZW book, from the format's public description: a Palm database of records, its text Mobipocket's HTML cut
@@ -126,12 +127,13 @@ class MobiBook(private val source: ByteSource, private val names: Interner) : Te
     }
 
     /** The guide's table of contents (`<reference type="toc">`), its depths by how far the page indents each link; else each chapter by its first heading. */
-    @Synchronized
     override fun contents(): List<ContentsEntry> {
-        contentsList?.let { return it }
-        val made = fromGuide() ?: fromChapters()
-        contentsList = made
-        return made
+        synchronized(this) {
+            contentsList?.let { return it }
+            val made = fromGuide() ?: fromChapters()
+            contentsList = made
+            return made
+        }
     }
 
     // ---- what MobiMarkup reads ----
@@ -374,6 +376,6 @@ class MobiBook(private val source: ByteSource, private val names: Interner) : Te
         const val PALMDOC = 2
         const val HUFFMAN = 17480
 
-        fun codePage(n: Int): Charset? = try { Charset.forName("windows-$n") } catch (e: Exception) { null }
+        fun codePage(n: Int): Charset? = try { charsetForName("windows-$n") } catch (e: Exception) { null }
     }
 }

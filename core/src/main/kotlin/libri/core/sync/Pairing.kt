@@ -5,7 +5,8 @@ import libri.core.model.AudiobookRecord
 import libri.core.model.BookRecord
 import libri.core.platform.Storage
 import libri.core.util.Record
-import java.util.Locale
+import libri.core.port.*
+import libri.engine.port.*
 
 /**
  * A book and an audiobook read and heard at one place: what pairing found, so a jump starts quickly. The book's text is
@@ -173,4 +174,4 @@ fun likelyAudiobooks(book: BookRecord, all: List<AudiobookRecord>): List<Audiobo
 
 /** Lowercased words of three letters or more. */
 fun titleWords(text: String): Set<String> =
-    text.lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 3 }.toSet()
+    text.lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{Nd}\\p{Nl}\\p{No}]+")).filter { it.length >= 3 }.toSet()

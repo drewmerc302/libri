@@ -8,6 +8,9 @@ import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
+import libri.core.port.*
+import libri.engine.port.*
+import kotlin.jvm.JvmField
 
 /*
  * The sound's features as the reference measures them (docs/sync/reference/voice.py and phone_search.py): 16 kHz mono,

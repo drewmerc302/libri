@@ -1,5 +1,9 @@
 package libri.engine.css
 
+import libri.engine.port.*
+import kotlin.jvm.JvmField
+
+import libri.engine.io.Limits
 import libri.engine.util.Interner
 import libri.engine.xml.Dom
 import libri.engine.xml.Name
@@ -229,6 +233,8 @@ class Selector(@JvmField val parts: Array<Compound>, @JvmField val links: ByteAr
                 if (i == start) return null
                 if (classes.isNotEmpty()) c.classes = classes.toIntArray()
                 if (attrs.isNotEmpty()) c.attrs = attrs.toTypedArray()
+                // Matching recurses once per part: a selector of thousands is not read (as one the engine cannot read).
+                if (steps.size >= Limits.SELECTOR_PARTS) return null
                 steps.add(c)
                 combs.add(if (steps.size == 1) 0 else if (comb == 0.toByte()) DESCENDANT else comb)
                 comb = 0

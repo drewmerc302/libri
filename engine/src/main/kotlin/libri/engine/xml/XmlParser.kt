@@ -1,5 +1,7 @@
 package libri.engine.xml
 
+import libri.engine.port.*
+
 import libri.engine.io.Limits
 import libri.engine.util.Interner
 import libri.engine.util.grown

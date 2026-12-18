@@ -1,5 +1,8 @@
 package libri.core.dict
 
+import libri.core.port.*
+import libri.engine.port.*
+
 /*
  * A small, tolerant HTML reader for Wiktionary's pages: elements and attributes, character references, comments, void
  * elements, raw text, omitted end tags (</p>, </li>, </td>...) and stray ones, mended as a browser mends well-made

@@ -1,7 +1,7 @@
 package libri.engine.text
 
-import java.util.zip.DataFormatException
-import java.util.zip.Inflater
+import libri.engine.port.*
+
 
 /**
  * WOFF 1.0 unpacked into the plain font (an sfnt) inside it, written from the WOFF 1.0 specification. WOFF2 is not read:

@@ -1,5 +1,8 @@
 package libri.engine.layout
 
+import libri.engine.port.*
+import kotlin.jvm.JvmField
+
 /**
  * Everything about the page that changes how a chapter is laid out. Two specs with the same [key] give the same pages,
  * so the key names a saved page index. Colors are not here: a new theme redraws, it does not lay out.
@@ -37,6 +40,6 @@ class LayoutSpec(
         val text = "$LAYOUT_VERSION|$width|$height|$fontSize|$family|$language|$readerCss" + (if (dropCaps) "|caps" else "") + (if (libriSetting) "|set" else "")
         var h = -0x340d631b7bdddcdbL // FNV-1a, 64 bit
         for (c in text) h = (h xor c.code.toLong()) * 0x100000001b3L
-        java.lang.Long.toHexString(h)
+        h.toULong().toString(16)
     }
 }

@@ -1,11 +1,12 @@
 package libri.engine.epub
 
+import libri.engine.port.*
+
 import libri.engine.io.Decode
 import libri.engine.io.Paths
 import libri.engine.xml.Dom
 import libri.engine.xml.Name
 import libri.engine.xml.XmlParser
-import java.security.MessageDigest
 
 /**
  * Unscrambles fonts a book ships scrambled (`META-INF/encryption.xml`), from the two methods' public descriptions: a

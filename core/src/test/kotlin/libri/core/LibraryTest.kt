@@ -30,7 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.IOException
-import java.nio.ByteBuffer
+import libri.core.port.ByteBuffer
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -563,7 +563,7 @@ class LibraryTest {
         assertEquals(big.size.toLong(), opened.file.size())
         val last = ByteBuffer.allocate(1)
         opened.file.read(last, opened.file.size() - 1)
-        assertEquals(7.toByte(), last.get(0))
+        assertEquals(7.toByte(), last.array()[0])
         opened.file.close()
     }
 
@@ -582,7 +582,7 @@ class LibraryTest {
         assertTrue(files.reads.isEmpty())
         val last = ByteBuffer.allocate(1)
         opened.file.read(last, opened.file.size() - 1)
-        assertEquals(7.toByte(), last.get(0))
+        assertEquals(7.toByte(), last.array()[0])
         val head = ByteBuffer.allocate(4)
         opened.file.read(head, 0)
         assertArrayEquals(big.copyOf(4), head.array())

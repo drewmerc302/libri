@@ -1,8 +1,12 @@
 package libri.engine.layout
 
+import libri.engine.port.*
+import kotlin.jvm.JvmField
+
 import libri.engine.css.Key
 import libri.engine.css.Style
 import libri.engine.css.Styler
+import libri.engine.io.Limits
 import libri.engine.text.FontBook
 import libri.engine.xml.Dom
 import libri.engine.xml.Name
@@ -227,7 +231,7 @@ class Layouter(
                     // A paragraph of only asterisks, dots or a dinkus is Libri's break too.
                     spec.libriSetting && cs.display == Key.BLOCK && breakMarks(child) -> { flush(node, st, innerX, innerWidth); opening = OPEN_NONE; sceneBreak(child, innerX, innerWidth); paragraph.begin() }
                     // Only a <table> is laid out as one: a div shown as a table has no rows or cells, and is a block.
-                    cs.display == Key.TABLE && tag == Name.TABLE -> { flush(node, st, innerX, innerWidth); opening = OPEN_NONE; table(child, cs, innerX, innerWidth); paragraph.begin() }
+                    cs.display == Key.TABLE && tag == Name.TABLE && tableDepth < Limits.TABLES -> { flush(node, st, innerX, innerWidth); opening = OPEN_NONE; table(child, cs, innerX, innerWidth); paragraph.begin() }
                     cs.float != Key.NONE && onlyPicture(child) > 0 -> {
                         flush(node, st, innerX, innerWidth)
                         val picture = onlyPicture(child)
@@ -301,7 +305,7 @@ class Layouter(
                     // A block inside an inline element is laid out as a block, the words before it ended as a paragraph.
                     around != null && ctag != Name.BR && (cs.display == Key.BLOCK || cs.display == Key.LIST_ITEM || cs.display == Key.TABLE) -> {
                         flush(blockNode, around, blockX, blockWidth)
-                        if (cs.display == Key.TABLE && ctag == Name.TABLE) table(child, cs, blockX, blockWidth) else block(child, cs, blockX, blockWidth, 0)
+                        if (cs.display == Key.TABLE && ctag == Name.TABLE && tableDepth < Limits.TABLES) table(child, cs, blockX, blockWidth) else block(child, cs, blockX, blockWidth, 0)
                         paragraph.begin()
                     }
                     else -> inline(child, cs, width, caps)

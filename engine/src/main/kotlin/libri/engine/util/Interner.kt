@@ -1,5 +1,7 @@
 package libri.engine.util
 
+import libri.engine.port.*
+
 /**
  * Gives every distinct piece of text one small number, without making a String to look it up, so the engine compares
  * names as numbers. Not thread-safe: one per book session.

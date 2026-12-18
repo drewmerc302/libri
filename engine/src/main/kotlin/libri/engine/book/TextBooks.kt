@@ -1,5 +1,7 @@
 package libri.engine.book
 
+import libri.engine.port.*
+
 import libri.engine.epub.EpubBook
 import libri.engine.fb2.Fb2Book
 import libri.engine.io.BookError

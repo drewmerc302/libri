@@ -1,5 +1,8 @@
 package libri.core.reader
 
+import libri.core.port.*
+import libri.engine.port.*
+
 /**
  * A paper's height worked out from its tile, the height lit from the top left. The tile repeats, so the height is solved
  * over it at once in frequencies; where the light says nothing (a ridge along it) `smooth` holds it from wandering.

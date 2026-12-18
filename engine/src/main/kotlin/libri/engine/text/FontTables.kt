@@ -1,5 +1,7 @@
 package libri.engine.text
 
+import libri.engine.port.*
+
 /**
  * What a font file says of itself, read from its tables without loading it: its substitution features (`smcp`) and a
  * variation axis's range (`opsz`). A file it cannot read says it has nothing.

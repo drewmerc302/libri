@@ -23,8 +23,8 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.nio.channels.FileChannel
-import java.util.Calendar
-import java.util.TimeZone
+import libri.core.port.Calendar
+import libri.core.port.TimeZone
 import java.util.concurrent.ConcurrentHashMap
 
 /*

@@ -30,7 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.IOException
-import java.util.TimeZone
+import libri.core.port.TimeZone
 import kotlin.concurrent.thread
 
 /*

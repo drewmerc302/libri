@@ -1,5 +1,8 @@
 package libri.engine.util
 
+import libri.engine.port.*
+import kotlin.jvm.JvmField
+
 /** A growing list of ints with no boxing. `data` is open on purpose: hot loops read it directly, up to `size`. */
 class IntList(capacity: Int = 16) {
     @JvmField var data = IntArray(capacity)

@@ -2,7 +2,8 @@ package libri.core.dict
 
 import libri.core.util.JS_SPACE
 import libri.core.util.jsTrim
-import java.text.Normalizer
+import libri.core.port.*
+import libri.engine.port.*
 
 /*
  * A selection turned into the forms worth looking up, best first: "Running," gives "Running", "running", "run". The

@@ -1,5 +1,9 @@
 package libri.core.sync
 
+import libri.core.port.*
+import libri.engine.port.*
+import kotlin.concurrent.Volatile
+
 /**
  * A pairing's time limit (its "minute", [SYNC_PAIRING_S] long), counted by its card's ticks from `startMs`: each tick
  * adds the time since the one before, two ticks' worth at most, so a stretch the app was frozen counts as next to

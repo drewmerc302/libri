@@ -1,5 +1,7 @@
 package libri.engine.render
 
+import libri.engine.port.*
+
 /**
  * A picture's size from its first bytes, without decoding it: PNG, JPEG, GIF, WebP, BMP, AVIF and HEIC (a picture whose
  * size is not found here gets no row at all).

@@ -1,6 +1,7 @@
 package libri.core.dict
 
-import java.io.ByteArrayOutputStream
+import libri.core.port.*
+import libri.engine.port.*
 
 /**
  * The word an entry's link leads to, so a tap looks it up: "/wiki/gemstone#English" or "./river" give the page name,

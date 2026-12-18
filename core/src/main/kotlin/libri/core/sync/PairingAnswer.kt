@@ -1,5 +1,8 @@
 package libri.core.sync
 
+import libri.core.port.*
+import libri.engine.port.*
+
 /**
  * A pairing from its third place on, as its card follows it. At the third place nothing later refuses the pair, so it is
  * kept then ([answer]) while the search goes on for the last places; the card stays until that search ends. The pair
@@ -36,7 +39,7 @@ class PairingAnswer {
     private var end: End? = null
 
     /** The third place is found. False when called off before: nothing is kept. */
-    @Synchronized fun answer(): Boolean {
+    fun answer(): Boolean = synchronized(this) {
         if (calledOff) return false
         answered = true
         return true
@@ -46,32 +49,34 @@ class PairingAnswer {
      * True when the answer had come: the pair stands, and only the rest of the search is called off. One of this and
      * [answer] comes first, so a pairing is never both called off unanswered and kept.
      */
-    @Synchronized fun callOff(): Boolean {
+    fun callOff(): Boolean = synchronized(this) {
         calledOff = true
         return answered
     }
 
     /** Whether the pair was kept at the answer. The first word stands. */
-    @Synchronized fun saved(ok: Boolean) {
+    fun saved(ok: Boolean) = synchronized(this) {
         if (saved == null) saved = ok
     }
 
-    @Synchronized fun ended(how: End) {
+    fun ended(how: End) = synchronized(this) {
         end = how
     }
 
-    val kept: Boolean @Synchronized get() = saved == true
+    val kept: Boolean get() = synchronized(this) { saved == true }
 
     /** Called off, or the pair could not be kept at the answer. */
-    val stops: Boolean @Synchronized get() = calledOff || saved == false
+    val stops: Boolean get() = synchronized(this) { calledOff || saved == false }
 
     val card: Card
-        @Synchronized get() = when {
-            !answered -> if (calledOff) Card.GONE else Card.MATCHING
-            saved == null -> Card.MATCHING
-            saved == false -> Card.WENT_WRONG
-            end == End.UNPAIRED -> Card.GONE
-            end != null || calledOff -> Card.PAIRED
-            else -> Card.FINISHING
+        get() = synchronized(this) {
+            when {
+                !answered -> if (calledOff) Card.GONE else Card.MATCHING
+                saved == null -> Card.MATCHING
+                saved == false -> Card.WENT_WRONG
+                end == End.UNPAIRED -> Card.GONE
+                end != null || calledOff -> Card.PAIRED
+                else -> Card.FINISHING
+            }
         }
 }

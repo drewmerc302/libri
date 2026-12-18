@@ -1,7 +1,8 @@
 package libri.core.platform
 
 import libri.core.util.Json
-import java.util.TreeMap
+import libri.core.port.*
+import libri.engine.port.*
 
 /**
  * Storage in memory (tests and the desk tool). Records are kept as JSON text, as the database keeps them, so a read
@@ -15,35 +16,29 @@ class MemoryStorage : Storage {
     private fun copies(store: String, prefix: String = ""): List<Pair<String, Any?>> =
         records(store).entries.filter { it.key.startsWith(prefix) }.map { it.key to Json.parse(it.value) }
 
-    @Synchronized
-    override fun get(store: String, key: String): Any? = records(store)[key]?.let { Json.parse(it) }
+    override fun get(store: String, key: String): Any? = synchronized(this) { records(store)[key]?.let { Json.parse(it) } }
 
-    @Synchronized
-    override fun put(store: String, key: String, value: Any?) {
+    override fun put(store: String, key: String, value: Any?) = synchronized(this) {
         records(store)[key] = Json.write(value)
     }
 
-    @Synchronized
-    override fun putMany(store: String, entries: List<Pair<String, Any?>>) {
+    override fun putMany(store: String, entries: List<Pair<String, Any?>>) = synchronized(this) {
         for ((key, value) in entries) records(store)[key] = Json.write(value)
     }
 
-    @Synchronized
-    override fun delete(store: String, key: String) {
+    override fun delete(store: String, key: String) = synchronized(this) {
         records(store).remove(key)
+        Unit
     }
 
-    @Synchronized
-    override fun deletePrefix(store: String, prefix: String) {
+    override fun deletePrefix(store: String, prefix: String) = synchronized(this) {
         records(store).keys.removeAll { it.startsWith(prefix) }
+        Unit
     }
 
-    @Synchronized
-    override fun keys(store: String): List<String> = records(store).keys.toList()
+    override fun keys(store: String): List<String> = synchronized(this) { records(store).keys.toList() }
 
-    @Synchronized
-    override fun entries(store: String): List<Pair<String, Any?>> = copies(store)
+    override fun entries(store: String): List<Pair<String, Any?>> = synchronized(this) { copies(store) }
 
-    @Synchronized
-    override fun all(store: String, prefix: String): List<Any?> = copies(store, prefix).map { it.second }
+    override fun all(store: String, prefix: String): List<Any?> = synchronized(this) { copies(store, prefix).map { it.second } }
 }

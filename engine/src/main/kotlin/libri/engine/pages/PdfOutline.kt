@@ -1,7 +1,10 @@
 package libri.engine.pages
 
+import libri.engine.port.*
+
 import libri.engine.book.ContentsEntry
 import libri.engine.io.ByteSource
+import libri.engine.io.Limits
 
 /**
  * A PDF's outline as [ContentsEntry]s, its page (from 0, -1 for nowhere) as `chapter`. Broken parts are passed over,
@@ -104,7 +107,7 @@ private class OutlineReader(private val f: PdfFile, private val out: MutableList
 
     private companion object {
         const val MAX_ENTRIES = 50_000
-        const val MAX_DEPTH = 64
+        const val MAX_DEPTH = Limits.PDF_NESTING
         const val MAX_STEPS = 4_000_000
     }
 }

@@ -1,5 +1,7 @@
 package libri.engine.epub
 
+import libri.engine.port.*
+
 import libri.engine.book.BookDetails
 import libri.engine.book.ContentsEntry
 import libri.engine.book.TextBook
@@ -74,12 +76,13 @@ class EpubBook(private val zip: Zip, private val names: Interner) : TextBook {
     override fun chapterIsHtml(index: Int): Boolean = chapters[index].html
 
     /** The nav document's `toc` list, else the NCX's navigation map, else one entry per chapter. Made once and kept. */
-    @Synchronized
     override fun contents(): List<ContentsEntry> {
-        contentsList?.let { return it }
-        val made = fromNav() ?: fromNcx() ?: fromChapters()
-        contentsList = made
-        return made
+        synchronized(this) {
+            contentsList?.let { return it }
+            val made = fromNav() ?: fromNcx() ?: fromChapters()
+            contentsList = made
+            return made
+        }
     }
 
     private fun fromNav(): List<ContentsEntry>? {

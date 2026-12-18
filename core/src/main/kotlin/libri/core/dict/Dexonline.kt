@@ -2,7 +2,8 @@ package libri.core.dict
 
 import libri.core.library.uriComponent
 import libri.core.util.Json
-import java.io.IOException
+import libri.core.port.*
+import libri.engine.port.*
 
 /*
  * dexonline.ro for Romanian words: one definition per dictionary it holds (DEX, NODEX, MDA...). Asked only when the

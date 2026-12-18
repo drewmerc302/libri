@@ -1,5 +1,8 @@
 package libri.core.reader
 
+import libri.core.port.*
+import libri.engine.port.*
+
 /**
  * A highlight's place on a PDF page, which has no text tree for a CFI: the page's CFI, then the words' boxes as
  * fractions of the page, `epubcfi(/6/N)!pdf:l,t,r,b;l,t,r,b`. The boxes draw it; the page lists and counts it.

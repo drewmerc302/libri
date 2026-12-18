@@ -1,5 +1,8 @@
 package libri.core.audio
 
+import libri.core.port.*
+import libri.engine.port.*
+
 /**
  * Resamples decoded sound to mono into `into[from until to]` at `outRate`, output sample k at `fromS` + k / outRate s of
  * the file, interpolated linearly. Each buffer is placed by its own time, so decoding may start early (a seek lands on

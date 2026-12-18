@@ -1,5 +1,8 @@
 package libri.engine.book
 
+import libri.engine.port.*
+import kotlin.concurrent.Volatile
+
 import libri.engine.cache.MadeStore
 import libri.engine.cache.PageIndex
 import libri.engine.io.BookError
@@ -23,9 +26,6 @@ import libri.engine.util.FloatList
 import libri.engine.util.Interner
 import libri.engine.xml.Dom
 import libri.engine.xml.Name
-import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Everything the reading screen asks of the engine for one open book of text. It keeps the page shown and both neighbors
@@ -78,7 +78,7 @@ class Reader(
     internal var spec: LayoutSpec? = null
     internal var index: PageIndex? = null
     internal val progress by lazy { Progress(book) }
-    internal val layouts = LinkedHashMap<Int, ChapterLayout>(8, 0.75f, true)
+    internal val layouts = lruMap<Int, ChapterLayout>(8)
     private val spare = ArrayList<ChapterLayout>()
     internal var scratch = ChapterLayout()
     internal var chapter = 0

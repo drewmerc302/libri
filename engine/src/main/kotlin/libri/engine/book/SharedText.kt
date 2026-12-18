@@ -1,11 +1,12 @@
 package libri.engine.book
 
+import libri.engine.port.*
+import kotlin.concurrent.Volatile
+
 import libri.engine.text.FaceMetrics
 import libri.engine.text.Fonts
 import libri.engine.text.GlyphBuffer
 import libri.engine.text.Shaper
-import java.util.concurrent.ConcurrentHashMap
-import java.util.zip.CRC32
 
 /**
  * The platform's fonts and shaper as every session of one open book shares them. The platform is asked one thing at a

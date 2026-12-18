@@ -1,5 +1,8 @@
 package libri.core
 
+import libri.core.port.*
+import libri.engine.port.*
+
 /*
  * Format detection from a file's first bytes, with its name as the tie-breaker. Conclusive magic bytes win; a ZIP
  * needs the name to tell CBZ and FBZ apart, unless its first entry is the EPUB `mimetype`.

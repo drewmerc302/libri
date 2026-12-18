@@ -1,5 +1,7 @@
 package libri.engine.place
 
+import libri.engine.port.*
+
 import libri.engine.book.ContentsEntry
 import libri.engine.book.SearchHit
 import libri.engine.book.TextBook
@@ -10,7 +12,6 @@ import libri.engine.io.BookError
 import libri.engine.util.grown
 import libri.engine.xml.Dom
 import libri.engine.xml.Name
-import java.text.Normalizer
 
 /**
  * Search through a book's text straight from the parsed trees, case and accents not counting ("sa" finds "Să"), across

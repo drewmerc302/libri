@@ -1,5 +1,8 @@
 package libri.engine.mobi
 
+import libri.engine.port.*
+import kotlin.jvm.JvmField
+
 import libri.engine.io.BookError
 
 /** Bytes that grow as a MOBI's text is unpacked; what would pass `limit` is refused (TooLarge) before any room is made. */

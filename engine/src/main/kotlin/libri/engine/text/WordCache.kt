@@ -1,5 +1,8 @@
 package libri.engine.text
 
+import libri.engine.port.*
+import kotlin.jvm.JvmField
+
 import libri.engine.layout.Bidi
 import libri.engine.util.Interner
 import libri.engine.util.grown

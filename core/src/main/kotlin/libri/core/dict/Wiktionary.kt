@@ -3,8 +3,8 @@ package libri.core.dict
 import libri.core.library.uriComponent
 import libri.core.util.Json
 import libri.core.util.jsTrim
-import java.io.IOException
-import java.io.InterruptedIOException
+import libri.core.port.*
+import libri.engine.port.*
 
 /*
  * Definitions from Wiktionary's REST API (CC BY-SA), as the popup opens and only while lookups are on: the short ones

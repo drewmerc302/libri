@@ -1,5 +1,7 @@
 package libri.engine.css
 
+import libri.engine.port.*
+
 import libri.engine.io.Limits
 import libri.engine.io.Paths
 import libri.engine.util.Interner
@@ -30,9 +32,9 @@ class CssParser(private val names: Interner) {
         }
     }
 
-    /** `depth`: how many @media and @supports blocks it stands in; past [Limits.NESTING] the rest is left. */
+    /** `depth`: how many @media and @supports blocks it stands in; past [Limits.MEDIA_NESTING] the rest is left. */
     private fun block(css: String, path: String, into: StyleSheet, depth: Int = 0) {
-        if (depth > Limits.NESTING) return
+        if (depth > Limits.MEDIA_NESTING) return
         val n = css.length
         var i = 0
         while (i < n) {
@@ -282,11 +284,20 @@ class CssParser(private val names: Interner) {
         fun mediaApplies(query: String): Boolean {
             for (one in query.split(',')) {
                 val plain = one.trim().lowercase()
-                if (plain.startsWith("not ")) { if (!mediaApplies(plain.substring(4))) return true; continue }
-                val q = one.replace(" ", "").lowercase()
-                if (q.isEmpty() || q.startsWith("(") || q.startsWith("all") || q.startsWith("screen") || q.startsWith("onlyscreen")) {
-                    if (!q.contains("orientation:landscape")) return true
+                // Each leading `not ` turns the answer round: counted along the text, not recursed into, so a book's
+                // thousand of them cost neither stack nor copies.
+                var at = 0
+                var not = false
+                while (true) {
+                    var k = at
+                    while (k < plain.length && plain[k].isWhitespace()) k++
+                    if (!plain.startsWith("not ", k)) break
+                    not = !not
+                    at = k + 4
                 }
+                val q = (if (at == 0) one else plain.substring(at)).replace(" ", "").lowercase()
+                val applies = (q.isEmpty() || q.startsWith("(") || q.startsWith("all") || q.startsWith("screen") || q.startsWith("onlyscreen")) && !q.contains("orientation:landscape")
+                if (applies != not) return true
             }
             return false
         }

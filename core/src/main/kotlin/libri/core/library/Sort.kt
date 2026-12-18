@@ -3,9 +3,8 @@ package libri.core.library
 import libri.core.model.AudiobookRecord
 import libri.core.model.BookRecord
 import libri.core.util.JS_SPACE
-import java.text.CollationKey
-import java.text.Collator
-import java.text.Normalizer
+import libri.core.port.*
+import libri.engine.port.*
 
 /** A shelf's order (sortShelf), as stored. UNREAD and STATUS are older versions' (parseShelfSort). */
 object ShelfSort {
@@ -154,7 +153,7 @@ fun finishedMark(item: Sortable): Long? {
 /** Latin letters that do not decompose into a plain letter and a mark. */
 private val PLAIN_LETTER: Map<String, String> = mapOf("Ł" to "L", "Ø" to "O", "Æ" to "A", "Œ" to "O", "Đ" to "D", "Ð" to "D", "Þ" to "T", "ß" to "S", "ı" to "I")
 
-private val LETTER_OR_DIGIT = Regex("[\\p{L}\\p{N}]")
+private val LETTER_OR_DIGIT = Regex("[\\p{L}\\p{Nd}\\p{Nl}\\p{No}]")
 
 /** The index rail's letter: the first letter without its marks ("Ștefan" under S), # for a digit or another alphabet. */
 fun indexLetter(text: String): String {
@@ -185,7 +184,7 @@ private fun toFixed(x: Double, digits: Int): String {
     val n = if (x <= 0.0) {
         0L
     } else {
-        val mantissa = (java.lang.Double.doubleToRawLongBits(x) and 0x000FFFFFFFFFFFFFL) or 0x0010000000000000L
+        val mantissa = (x.toRawBits() and 0x000FFFFFFFFFFFFFL) or 0x0010000000000000L
         val shift = 52 - Math.getExponent(x)
         when {
             shift <= 0 -> (mantissa shl -shift) * scale

@@ -1,5 +1,8 @@
 package libri.engine.layout
 
+import libri.engine.port.*
+import kotlin.jvm.JvmField
+
 /** Asked by a layout as it goes: why it should stop now, or [GO]. Must stay cheap (a volatile read and the clock). */
 fun interface Halt {
     fun why(): Int
@@ -18,4 +21,4 @@ fun interface Halt {
 
 /** A layout stopped where it was by its [Halt]: `tooLong` when its time ran out, else it is no longer wanted. No trace is kept. */
 class LayoutStopped(@JvmField val tooLong: Boolean) :
-    RuntimeException(if (tooLong) "the chapter took too long to lay out" else "the layout is no longer wanted", null, false, false)
+    QuietRuntimeException(if (tooLong) "the chapter took too long to lay out" else "the layout is no longer wanted")

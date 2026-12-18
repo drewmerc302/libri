@@ -1,5 +1,8 @@
 package libri.core.reader
 
+import libri.core.port.*
+import libri.engine.port.*
+
 /*
  * Reading themes: page and text colors with the paper and ink, saved together. The four built in can be edited and
  * reset, not deleted.

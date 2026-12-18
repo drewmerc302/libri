@@ -1,6 +1,9 @@
 package libri.core.sync
 
 import kotlin.math.sqrt
+import libri.core.port.*
+import libri.engine.port.*
+import kotlin.jvm.JvmField
 
 /**
  * Where a stretch of real speech lies in a longer stretch of synthetic speech (docs/sync/reference/dtw.c and voice.py lay):

@@ -1,6 +1,8 @@
 package libri.core.stats
 
 import libri.core.library.countAuthors
+import libri.core.port.*
+import libri.engine.port.*
 
 /* The Year board's line of facts, an icon each. */
 

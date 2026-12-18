@@ -1,6 +1,8 @@
 package libri.core.reader
 
 import libri.core.model.ReadingPosition
+import libri.core.port.*
+import libri.engine.port.*
 
 /*
  * Where the reader is in a book, stored per book in `positions`: cfi (an EPUB CFI, for every format), fraction (0 to 1),

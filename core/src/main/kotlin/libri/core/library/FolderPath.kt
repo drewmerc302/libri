@@ -1,7 +1,7 @@
 package libri.core.library
 
-import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
+import libri.core.port.*
+import libri.engine.port.*
 
 private val TREE = Regex("/tree/([^/]+)")
 
@@ -43,7 +43,7 @@ private fun safeDecode(s: String): String {
             i += 3
         }
         try {
-            out.append(Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes, 0, count)))
+            out.append(Charsets.UTF_8.newDecoder().decode(ByteBuffers.wrap(bytes, 0, count)))
         } catch (e: CharacterCodingException) {
             return s
         }

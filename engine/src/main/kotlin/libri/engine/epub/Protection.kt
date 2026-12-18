@@ -1,5 +1,7 @@
 package libri.engine.epub
 
+import libri.engine.port.*
+
 import libri.engine.io.BookError
 import libri.engine.io.Zip
 

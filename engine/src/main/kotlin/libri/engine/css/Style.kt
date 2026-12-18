@@ -1,5 +1,8 @@
 package libri.engine.css
 
+import libri.engine.port.*
+import kotlin.jvm.JvmField
+
 /**
  * What the cascade worked out for one element, lengths in CSS px, already resolved. The first group is handed down to
  * children; the second starts fresh on every element.

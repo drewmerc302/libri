@@ -1,5 +1,8 @@
 package libri.core.reader
 
+import libri.core.port.*
+import libri.engine.port.*
+
 /**
  * Scrolled text as numbers, in px from the text area's top: the kept pages one under another, the shown one moved up by
  * [y]. A chapter's end and start are walls: past the end a finger pulls towards the next chapter; a gesture begun at the

@@ -1,8 +1,8 @@
 package libri.core.audio
 
 import libri.core.util.jsTrim
-import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
+import libri.core.port.*
+import libri.engine.port.*
 
 /*
  * Locale-independent text decoding for the audiobook metadata readers: UTF-16 and Latin-1 by hand, UTF-8 strictly.
@@ -33,7 +33,7 @@ fun decodeUtf8(bytes: ByteArray): String {
     val from = if (bom) 3 else 0
     return try {
         // A new decoder each time: decoders are not thread-safe. It reports bad input by default.
-        Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes, from, bytes.size - from)).toString()
+        Charsets.UTF_8.newDecoder().decode(ByteBuffers.wrap(bytes, from, bytes.size - from)).toString()
     } catch (_: CharacterCodingException) {
         decodeLatin1(bytes)
     }

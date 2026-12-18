@@ -1,7 +1,8 @@
 package libri.engine.layout
 
+import libri.engine.port.*
+
 import libri.engine.text.WordCache
-import java.text.Bidi as Levels
 
 /**
  * Right-to-left text: which way each word runs (`java.text.Bidi`), and where a line's words stand, in two levels: the
@@ -23,12 +24,12 @@ internal object Bidi {
 
     /** Sets segLevel for segments seg0 until seg1, each word the level of its first char that is not white space. */
     fun levels(out: ChapterLayout, seg0: Int, seg1: Int, text: CharArray, length: Int, pos: IntArray, end: IntArray, rtl: Boolean) {
-        val b = Levels(text, 0, null, 0, length, if (rtl) Levels.DIRECTION_RIGHT_TO_LEFT else Levels.DIRECTION_LEFT_TO_RIGHT)
+        val b = BidiLevels(text, length, rtl)
         for (s in seg0 until seg1) {
             val j = s - seg0
             var i = pos[j]
             while (i < end[j] && text[i] <= ' ') i++
-            val level = if (i < end[j]) b.getLevelAt(i) else if (rtl) 1 else 0
+            val level = if (i < end[j]) b.levelAt(i) else if (rtl) 1 else 0
             out.segLevel[s] = (level and 1).toByte()
         }
     }

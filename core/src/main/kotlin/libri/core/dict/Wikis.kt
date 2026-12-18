@@ -1,7 +1,7 @@
 package libri.core.dict
 
-import java.text.Collator
-import java.util.Locale
+import libri.core.port.*
+import libri.engine.port.*
 
 /*
  * A word is looked up in its own (the book's) language, in the Wiktionary of the language the definitions are wanted in.
