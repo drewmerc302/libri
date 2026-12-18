@@ -1,0 +1,10 @@
+// The app's bundle id and signing team. A simulator build needs neither. To run on your own iPhone or iPad,
+// create Local.xcconfig next to this file (it is not committed) with your Apple team id, and if you like your
+// own bundle id, for example:
+//
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   PRODUCT_BUNDLE_IDENTIFIER = com.example.libri
+PRODUCT_BUNDLE_IDENTIFIER = io.github.sadsnake1.libri
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"

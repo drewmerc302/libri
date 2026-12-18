@@ -30,3 +30,9 @@ keystore.properties
 *.pcm
 # The Kotlin compiler's cache (tools/kc.sh writes into build/kc).
 .kotlin/
+
+iosApp/build/
+
+# Your own Apple signing team and bundle id (see iosApp/Signing.xcconfig).
+iosApp/Local.xcconfig
+xcuserdata/
