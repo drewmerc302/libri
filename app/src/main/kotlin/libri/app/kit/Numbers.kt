@@ -353,6 +353,24 @@ class Wheel(context: Context, private val values: List<String>, private val face
         settle()
     }
 
+    /**
+     * A tap on the picked row: every choice in a menu, the one in force checked. The row looks like a pop-up button
+     * (its up-and-down mark), and a wheel's turning is not plain to see. Every wheel is in the reading sheet, over the page.
+     */
+    private fun choose() {
+        if (values.size < 2) return
+        val menu = Menu(context, overPage = true)
+        values.forEachIndexed { i, v ->
+            menu.item(v, checked = i == selected) {
+                if (i == selected) return@item
+                selected = i
+                performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                pick?.invoke(selected)
+            }
+        }
+        menu.show(this)
+    }
+
     /** Sets the picked row without touching the offset. */
     private fun field(to: Int) {
         val keep = offset
@@ -398,6 +416,7 @@ class Wheel(context: Context, private val values: List<String>, private val face
                     when {
                         event.y < middle - keyH / 2 -> turn(-1)
                         event.y > middle + keyH / 2 -> turn(1)
+                        else -> choose()
                     }
                 }
                 dragging = false
