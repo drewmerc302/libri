@@ -130,7 +130,8 @@ private fun PagedScreen.descriptor(uri: String): ParcelFileDescriptor? = try {
         uri.startsWith("content:") -> root.context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")
         uri.startsWith("file:") || uri.startsWith("/") -> ParcelFileDescriptor.open(File(Uri.parse(uri).path ?: uri), ParcelFileDescriptor.MODE_READ_ONLY)
         uri.startsWith("app://") -> ParcelFileDescriptor.open(File(root.context.filesDir, uri.removePrefix("app://")), ParcelFileDescriptor.MODE_READ_ONLY)
-        else -> null
+        // Any other scheme (iOS: bookmark:) is the platform's own address; the resolver knows it.
+        else -> root.context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")
     }
 } catch (e: Exception) {
     null

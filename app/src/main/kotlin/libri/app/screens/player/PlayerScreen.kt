@@ -206,7 +206,7 @@ class PlayerScreen(private val audiobook: AudiobookRecord, arriving: SavedPositi
                 slider.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 jumps.slideStarts(state, chapterNow())
             }
-            chapterNow()?.let { times.set(formatTime((v * it.lengthMs).toLong()), times.right) }
+            chapterNow()?.let { times.set(formatTime((v * it.lengthMs).toLong()), times.rightText) }
         }
         slider.onDone { v ->
             scrubbing = false

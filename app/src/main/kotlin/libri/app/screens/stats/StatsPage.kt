@@ -53,8 +53,8 @@ class StatsPage(context: Context, private val host: () -> MainActivity) : FrameL
     private var audiobooks: List<AudiobookRecord> = emptyList()
     /** What Reviews lists: the finished books and audiobooks, those taken off the shelf with their reviews kept too. */
     private var finished: List<FinishedItem> = emptyList()
-    private var top = 0
-    private var bottom = 0
+    private var topPad = 0
+    private var bottomPad = 0
     private var reading = false
     /** The room a pull opens over the cards. */
     private var pullMark: View? = null
@@ -97,13 +97,13 @@ class StatsPage(context: Context, private val host: () -> MainActivity) : FrameL
 
     /** Room under the last card for the long pill and the Android buttons, in px. */
     fun bottomRoom(px: Int) {
-        bottom = px
+        bottomPad = px
         pad()
     }
 
     /** Room over the first card, in px, past its own. */
     fun topRoom(px: Int) {
-        top = px
+        topPad = px
         pad()
     }
 
@@ -113,7 +113,7 @@ class StatsPage(context: Context, private val host: () -> MainActivity) : FrameL
     /** The room above the first card leaves its shadow whole. */
     private fun pad() {
         val side = Tokens.dp(context, Tokens.SIDE)
-        body.setPadding(side, Tokens.dp(context, Tokens.S4) + top, side, bottom + Tokens.dp(context, Tokens.S7))
+        body.setPadding(side, Tokens.dp(context, Tokens.S4) + topPad, side, bottomPad + Tokens.dp(context, Tokens.S7))
     }
 
     private fun render(stats: StatsData) {

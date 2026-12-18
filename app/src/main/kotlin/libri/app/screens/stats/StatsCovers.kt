@@ -213,7 +213,7 @@ class FinishedCover(context: Context, liftDp: Float = Tokens.LIFT_KEY_WIDE) : Pa
     private val veilPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private val painter = CoverPainter(this)
-    private val tag = textPaint(context, Tokens.SMALL, 700).apply { fontFeatureSettings = "'tnum'" }
+    private val tagPaint = textPaint(context, Tokens.SMALL, 700).apply { fontFeatureSettings = "'tnum'" }
     private var headphones: Drawable? = null
 
     private fun dp(v: Float) = v * density
@@ -253,13 +253,13 @@ class FinishedCover(context: Context, liftDp: Float = Tokens.LIFT_KEY_WIDE) : Pa
         val k = CoverFrame.pillScale(painter.box.width(), density)
         val ink = context.libri.palette.ink
         val words = if (rated) starsLabel(s.stars) else ""
-        tag.textSize = CoverFrame.PILL_TEXT * density * k
+        tagPaint.textSize = CoverFrame.PILL_TEXT * density * k
         val iconS = dp(CoverFrame.PILL_CHECK) * k
         val padX = dp(CoverFrame.PILL_SIDE) * k
         val gap = dp(CoverFrame.PILL_GAP) * k
         var w = padX * 2
         if (s.audio) w += iconS + if (words.isEmpty()) 0f else gap
-        if (rated) w += tag.measureText(words) + gap + iconS
+        if (rated) w += tagPaint.measureText(words) + gap + iconS
         val inside = painter.mark(canvas, w, dp(CoverFrame.PILL_H) * k)
         var tx = inside.left + padX
         val cy = inside.centerY()
@@ -271,10 +271,10 @@ class FinishedCover(context: Context, liftDp: Float = Tokens.LIFT_KEY_WIDE) : Pa
             tx += iconS + gap
         }
         if (rated) {
-            tag.color = ink
-            val fm = tag.fontMetrics
-            canvas.drawText(words, tx, cy - (fm.ascent + fm.descent) / 2, tag)
-            tx += tag.measureText(words)
+            tagPaint.color = ink
+            val fm = tagPaint.fontMetrics
+            canvas.drawText(words, tx, cy - (fm.ascent + fm.descent) / 2, tagPaint)
+            tx += tagPaint.measureText(words)
             // The star a little lower than the line's middle: the digits sit low, the star's arms ride high.
             Stars.draw(canvas, Stars.FULL, tx + gap, cy - iconS / 2 + dp(1.2f) * k, iconS, ink)
         }

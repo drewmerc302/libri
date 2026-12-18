@@ -145,8 +145,8 @@ internal class DeckPanel(context: Context) : Panel(context, Tokens.LIFT_CARD, 0f
 
 /** The chapter's time so far and left over the slider's two ends; a held skip's count ([hint]) in the slider's place. */
 internal class TimesView(context: Context) : View(context) {
-    private var left = ""
-    var right = ""
+    private var leftText = ""
+    var rightText = ""
         private set
     var hint: String? = null
         set(value) { field = value; hiding?.invoke(); hiding = null; onHint?.invoke(value != null); invalidate() }
@@ -163,9 +163,9 @@ internal class TimesView(context: Context) : View(context) {
     private val small = textPaint(context, Tokens.SMALL, 700).apply { fontFeatureSettings = "'tnum'" }
 
     fun set(left: String, right: String) {
-        if (left == this.left && right == this.right) return
-        this.left = left
-        this.right = right
+        if (left == this.leftText && right == this.rightText) return
+        this.leftText = left
+        this.rightText = right
         invalidate()
     }
 
@@ -181,8 +181,8 @@ internal class TimesView(context: Context) : View(context) {
         times.color = if (holding) p.ink else p.muted
         val fm = times.fontMetrics
         val base = height - slider - Tokens.dpf(context, 4f) - fm.descent
-        canvas.drawText(left, 0f, base, times)
-        canvas.drawText(right, width - times.measureText(right), base, times)
+        canvas.drawText(leftText, 0f, base, times)
+        canvas.drawText(rightText, width - times.measureText(rightText), base, times)
         val h = hint ?: return
         small.color = p.ink
         val sfm = small.fontMetrics

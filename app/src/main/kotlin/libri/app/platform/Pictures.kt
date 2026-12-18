@@ -303,7 +303,7 @@ class Pictures(private val threads: Threads, private val covers: File) {
     }
 
     /** Stops a decode once the header is read ([size]). Made once, without a stack trace. */
-    private object HeaderRead : RuntimeException("header read", null, false, false)
+    private object HeaderRead : RuntimeException("header read")
 
     companion object {
         /** Pictures not made for want of memory, counted: a picture missing then is not a broken one (PicturePages). */

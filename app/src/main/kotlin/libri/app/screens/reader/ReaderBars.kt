@@ -123,11 +123,11 @@ class ReaderBars(context: Context, private val actions: Actions) {
     /** `page` from 1, or null for the percent. */
     fun preview(page: Int?, of: Int, fraction: Double) {
         if (page != null && of > 0) {
-            well.top = page.toString()
-            well.bottom = of.toString()
+            well.topText = page.toString()
+            well.bottomText = of.toString()
         } else {
-            well.top = percent(fraction)
-            well.bottom = ""
+            well.topText = percent(fraction)
+            well.bottomText = ""
         }
     }
 

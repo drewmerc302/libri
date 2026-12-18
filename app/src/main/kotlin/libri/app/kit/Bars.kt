@@ -69,7 +69,7 @@ class TopRow(context: Context, private val heightDp: Float = Tokens.TOP_ROW, pri
     var underSize: Float = Tokens.SMALL
     private var titleBlock: View? = null
     private var middle: View? = null
-    private var top = 0
+    private var topEdge = 0
 
     init {
         orientation = HORIZONTAL
@@ -82,7 +82,7 @@ class TopRow(context: Context, private val heightDp: Float = Tokens.TOP_ROW, pri
 
     /** Room for the status bar above the row, and the screen's side insets. */
     fun inset(top: Int, left: Int = 0, right: Int = 0) {
-        this.top = top
+        this.topEdge = top
         val side = Tokens.dp(context, Tokens.SIDE)
         setPadding(side + left, top, side + right, 0)
         requestLayout()
@@ -99,7 +99,7 @@ class TopRow(context: Context, private val heightDp: Float = Tokens.TOP_ROW, pri
             val lp = c.layoutParams as MarginLayoutParams
             need = maxOf(need, c.measuredHeight + lp.topMargin + lp.bottomMargin)
         }
-        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(need + top, MeasureSpec.EXACTLY))
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(need + topEdge, MeasureSpec.EXACTLY))
     }
 
     /** In a boxed bar the whole row wide, an end key gets half the gap on its outer side too, so its cell is as wide as the rest. */

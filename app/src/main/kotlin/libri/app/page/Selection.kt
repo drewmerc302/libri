@@ -33,8 +33,8 @@ class SelectionLayer(context: Context, private val listener: Listener) : View(co
     private val row = Path()
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.MITER }
     /** The page's text area origin in the view, and view px per page px. */
-    private var left = 0f
-    private var top = 0f
+    private var leftEdge = 0f
+    private var topEdge = 0f
     private var scale = 1f
     /** How far a held handle's point sits from the finger, so the finger does not hide the letters. */
     private var grabDy = 0f
@@ -51,8 +51,8 @@ class SelectionLayer(context: Context, private val listener: Listener) : View(co
 
     /** The page's text area on the view, as TextPages draws it. */
     fun frame(left: Float, top: Float, scale: Float) {
-        this.left = left
-        this.top = top
+        this.leftEdge = left
+        this.topEdge = top
         this.scale = scale
         invalidate()
     }
@@ -77,8 +77,8 @@ class SelectionLayer(context: Context, private val listener: Listener) : View(co
         if (!shown) return null
         var t = Float.MAX_VALUE; var b = -Float.MAX_VALUE; var l = Float.MAX_VALUE; var r = -Float.MAX_VALUE
         for (i in 0 until rects.size / 4) {
-            l = minOf(l, left + rects[i * 4] * scale); t = minOf(t, top + rects[i * 4 + 1] * scale)
-            r = maxOf(r, left + rects[i * 4 + 2] * scale); b = maxOf(b, top + rects[i * 4 + 3] * scale)
+            l = minOf(l, leftEdge + rects[i * 4] * scale); t = minOf(t, topEdge + rects[i * 4 + 1] * scale)
+            r = maxOf(r, leftEdge + rects[i * 4 + 2] * scale); b = maxOf(b, topEdge + rects[i * 4 + 3] * scale)
         }
         return floatArrayOf(l, t, r, b)
     }
@@ -110,8 +110,8 @@ class SelectionLayer(context: Context, private val listener: Listener) : View(co
     /** The start or end handle's point in view px: x, and the rectangle's top and bottom. */
     private fun point(start: Boolean): FloatArray {
         val i = if (start) 0 else rects.size - 4
-        val x = left + (if (start) rects[i] else rects[i + 2]) * scale
-        return floatArrayOf(x, top + rects[i + 1] * scale, top + rects[i + 3] * scale)
+        val x = leftEdge + (if (start) rects[i] else rects[i + 2]) * scale
+        return floatArrayOf(x, topEdge + rects[i + 1] * scale, topEdge + rects[i + 3] * scale)
     }
 
     /** Whether handles of a line ending at `lineBottom` stand over the words, too near the view's foot to fit under. */
@@ -152,10 +152,10 @@ class SelectionLayer(context: Context, private val listener: Listener) : View(co
         fun px(v: Float) = Math.round(v).toFloat()
         wash.reset()
         for (i in 0 until rects.size / 4) {
-            val t = px(top + rects[i * 4 + 1] * scale)
-            val b = px(top + rects[i * 4 + 3] * scale)
+            val t = px(topEdge + rects[i * 4 + 1] * scale)
+            val b = px(topEdge + rects[i * 4 + 3] * scale)
             row.reset()
-            row.addRect(px(left + rects[i * 4] * scale), t, px(left + rects[i * 4 + 2] * scale), b, Path.Direction.CW)
+            row.addRect(px(leftEdge + rects[i * 4] * scale), t, px(leftEdge + rects[i * 4 + 2] * scale), b, Path.Direction.CW)
             wash.op(row, Path.Op.UNION)
         }
         canvas.drawPath(wash, fill)

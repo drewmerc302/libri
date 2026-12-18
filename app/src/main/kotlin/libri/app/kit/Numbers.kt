@@ -191,9 +191,9 @@ class NumberRow(context: Context, names: List<String>) : LinearLayout(context) {
  * It deepens while pressed.
  */
 class CountWell(context: Context) : Part(context, Tokens.LIFT_KEY_WIDE, raisable = false) {
-    var top: String = ""
+    var topText: String = ""
         set(value) { if (field == value) return; field = value; invalidate(); said() }
-    var bottom: String = ""
+    var bottomText: String = ""
         set(value) { if (field == value) return; field = value; invalidate(); said() }
     /** What TalkBack says for it ("Page 12 of 300. Go to page"); the two lines until a screen sets it. */
     var spoken: ((String, String) -> String)? = null
@@ -208,7 +208,7 @@ class CountWell(context: Context) : Part(context, Tokens.LIFT_KEY_WIDE, raisable
     }
 
     private fun said() {
-        contentDescription = spoken?.invoke(top, bottom) ?: "$top, $bottom"
+        contentDescription = spoken?.invoke(topText, bottomText) ?: "$topText, $bottomText"
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -236,16 +236,16 @@ class CountWell(context: Context) : Part(context, Tokens.LIFT_KEY_WIDE, raisable
         small.color = p.ink
         val bm = big.fontMetrics
         val sm = small.fontMetrics
-        if (bottom.isEmpty()) {
+        if (bottomText.isEmpty()) {
             // Only a share while the pages are counted ("2%"): alone in the middle, with no rule over an empty line.
-            canvas.drawText(top, shape.centerX() - big.measureText(top) / 2f, shape.centerY() - (bm.ascent + bm.descent) / 2f, big)
+            canvas.drawText(topText, shape.centerX() - big.measureText(topText) / 2f, shape.centerY() - (bm.ascent + bm.descent) / 2f, big)
             return
         }
         val gap = Tokens.dpf(context, 4f)
         val line = Tokens.dpf(context, 2f)
         // The two numbers a little smaller where they would not fit the well (the phone's largest font size), never cut.
         val own = big.textSize
-        val wide = maxOf(big.measureText(top), small.measureText(bottom))
+        val wide = maxOf(big.measureText(topText), small.measureText(bottomText))
         val tall = (bm.descent - bm.ascent) * 0.8f + (sm.descent - sm.ascent) * 0.8f
         val fit = minOf(1f, (shape.height() - 2 * gap - line - Tokens.dpf(context, 2f)) / tall, (shape.width() - Tokens.dpf(context, 6f)) / wide).coerceAtLeast(0.5f)
         if (fit < 1f) { big.textSize = own * fit; small.textSize = own * fit }
@@ -261,7 +261,7 @@ class CountWell(context: Context) : Part(context, Tokens.LIFT_KEY_WIDE, raisable
         var y = shape.centerY() - total / 2f
         val bigH = (bm.descent - bm.ascent) * 0.8f
         // The page a little lower, nearer the rule.
-        canvas.drawText(top, shape.centerX() - big.measureText(top) / 2f, y + bigH - bm.descent * 0.6f + Tokens.dpf(context, 2f), big)
+        canvas.drawText(topText, shape.centerX() - big.measureText(topText) / 2f, y + bigH - bm.descent * 0.6f + Tokens.dpf(context, 2f), big)
         y += bigH + gap
         if (flatCell) {
             // In a flat cell a plain rule: the pressed groove's shades vanish on a dark page.
@@ -277,7 +277,7 @@ class CountWell(context: Context) : Part(context, Tokens.LIFT_KEY_WIDE, raisable
         }
         y += line + gap
         val smallH = (sm.descent - sm.ascent) * 0.8f
-        canvas.drawText(bottom, shape.centerX() - small.measureText(bottom) / 2f, y + smallH - sm.descent * 0.6f, small)
+        canvas.drawText(bottomText, shape.centerX() - small.measureText(bottomText) / 2f, y + smallH - sm.descent * 0.6f, small)
     }
 }
 

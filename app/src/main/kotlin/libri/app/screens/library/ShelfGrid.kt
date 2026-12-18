@@ -75,8 +75,8 @@ class ShelfGrid(context: Context) : ViewGroup(context), ClipFrame {
     private var downY = 0f
     private var lastY = 0f
     private var dragging = false
-    private val top = EdgeEffect(context)
-    private val bottom = EdgeEffect(context)
+    private val topGlow = EdgeEffect(context)
+    private val bottomGlow = EdgeEffect(context)
 
     var heightFor: (cellWidth: Int, columns: Int) -> Int = { w, _ -> w * 3 / 2 }
 
@@ -256,8 +256,8 @@ class ShelfGrid(context: Context) : ViewGroup(context), ClipFrame {
                         return true
                     }
                     val next = scroll + dy
-                    if (next < 0) top.onPullDistance(-next.toFloat() / height, event.x / width)
-                    else if (next > maxScroll()) bottom.onPullDistance((next - maxScroll()).toFloat() / height, 1f - event.x / width)
+                    if (next < 0) topGlow.onPullDistance(-next.toFloat() / height, event.x / width)
+                    else if (next > maxScroll()) bottomGlow.onPullDistance((next - maxScroll()).toFloat() / height, 1f - event.x / width)
                     scroll = next.coerceIn(0, maxScroll())
                     awakenScrollBars()
                     requestLayout()
@@ -279,8 +279,8 @@ class ShelfGrid(context: Context) : ViewGroup(context), ClipFrame {
                     }
                 }
                 dragging = false
-                top.onRelease()
-                bottom.onRelease()
+                topGlow.onRelease()
+                bottomGlow.onRelease()
                 t.recycle()
                 tracker = null
             }
@@ -337,15 +337,15 @@ class ShelfGrid(context: Context) : ViewGroup(context), ClipFrame {
 
     override fun draw(canvas: Canvas) {
         super.draw(canvas)
-        if (!top.isFinished) {
-            top.setSize(width, height)
-            if (top.draw(canvas)) postInvalidateOnAnimation()
+        if (!topGlow.isFinished) {
+            topGlow.setSize(width, height)
+            if (topGlow.draw(canvas)) postInvalidateOnAnimation()
         }
-        if (!bottom.isFinished) {
+        if (!bottomGlow.isFinished) {
             canvas.save()
             canvas.rotate(180f, width / 2f, height / 2f)
-            bottom.setSize(width, height)
-            if (bottom.draw(canvas)) postInvalidateOnAnimation()
+            bottomGlow.setSize(width, height)
+            if (bottomGlow.draw(canvas)) postInvalidateOnAnimation()
             canvas.restore()
         }
     }

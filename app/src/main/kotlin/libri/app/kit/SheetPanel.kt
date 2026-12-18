@@ -28,9 +28,9 @@ class SheetPanel(context: Context, title: String?, bottomInset: Int) : LinearLay
     private val density = resources.displayMetrics.density
     private val lift = Tokens.LIFT_CARD_OVER * density
     /** The shadow's room above the panel, in px. */
-    private val top = ceil(Surface.margin(lift) * 0.6f).toInt()
+    private val topEdge = ceil(Surface.margin(lift) * 0.6f).toInt()
     /** Where the panel's shape begins, in px from the view's top: what hangs from the sheet's edge hangs from here. */
-    val edge: Int get() = top
+    val edge: Int get() = topEdge
 
     init {
         orientation = VERTICAL
@@ -49,7 +49,7 @@ class SheetPanel(context: Context, title: String?, bottomInset: Int) : LinearLay
             }
         }
         // Android's strip is the panel's own room at its foot: the rows scroll above it, the paper runs on under it.
-        setPadding(0, top, 0, bottomInset)
+        setPadding(0, topEdge, 0, bottomInset)
         val side = Tokens.dp(context, Tokens.SHEET_SIDE)
         // The grabber's place: 10 above it, 6 high, 12 under it (drawn in onDraw).
         addView(View(context), LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Tokens.dp(context, 10f + 6f + 12f)))
@@ -112,7 +112,7 @@ class SheetPanel(context: Context, title: String?, bottomInset: Int) : LinearLay
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN && event.y < top) return false
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && event.y < topEdge) return false
         return super.dispatchTouchEvent(event)
     }
 
@@ -120,11 +120,11 @@ class SheetPanel(context: Context, title: String?, bottomInset: Int) : LinearLay
         val p = context.libri.palette
         val r = Tokens.SHEET * density
         // The panel's shape runs on below its foot, so only its top corners show.
-        Surface.shared.draw(canvas, 0f, top.toFloat(), width.toFloat(), height - top + r * 2, r, lift, 1f, p, density)
-        Grain.draw(canvas, 0f, top.toFloat(), width.toFloat(), height + r * 2, r * Style.of(p.dark).corners, p)
+        Surface.shared.draw(canvas, 0f, topEdge.toFloat(), width.toFloat(), height - topEdge + r * 2, r, lift, 1f, p, density)
+        Grain.draw(canvas, 0f, topEdge.toFloat(), width.toFloat(), height + r * 2, r * Style.of(p.dark).corners, p)
         val gw = 44 * density
         val gh = 6 * density
-        Surface.shared.draw(canvas, (width - gw) / 2f, top + 10 * density, gw, gh, gh / 2, Tokens.LIFT_GRABBER * density, -1f, p, density)
+        Surface.shared.draw(canvas, (width - gw) / 2f, topEdge + 10 * density, gw, gh, gh / 2, Tokens.LIFT_GRABBER * density, -1f, p, density)
     }
 }
 

@@ -91,7 +91,7 @@ internal class RateBox(context: Context, private val bare: Boolean = false, priv
 internal class OnPill(context: Context, private val label: String, clearLabel: String, private val open: () -> Unit, private val clear: () -> Unit) :
     Part(context, Tokens.LIFT_KEY_WIDE) {
     private val words = Pills.words(context)
-    private var x: Drawable? = null
+    private var crossIcon: Drawable? = null
     private var downX = 0f
 
     init {
@@ -109,7 +109,7 @@ internal class OnPill(context: Context, private val label: String, clearLabel: S
     }
 
     override fun drawContent(canvas: Canvas, p: Palette) {
-        val d = x ?: Icon.Close.drawable(context, p.muted, Pills.ICON).also { x = it }
+        val d = crossIcon ?: Icon.Close.drawable(context, p.muted, Pills.ICON).also { crossIcon = it }
         Pills.drawContent(canvas, context, shape.left, shape.centerY(), label, d, words, p)
     }
 }
