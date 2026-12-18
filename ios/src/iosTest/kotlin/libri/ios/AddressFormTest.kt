@@ -140,4 +140,18 @@ class AddressFormTest {
         assertEquals(null, BookmarkCodec.parse("content://io.github.sadsnake1.libri.files/tree/x"))
         assertEquals(null, BookmarkCodec.parse("content://com.android.providers/b/abc/tree/x"))
     }
+
+    /** An address a build under another bundle id made (or its backup holds) is read, and its files keep its authority. */
+    @Test fun anotherBuildsAddressesReadAndKeepTheirAuthority() {
+        val key = BookmarkCodec.encode(byteArrayOf(9, 8, 7))
+        val folder = "content://org.example.libri.files/b/$key/tree/Books"
+        val parts = assertNotNull(BookmarkCodec.parse(folder))
+        assertEquals("org.example.libri.files", parts.authority)
+        assertEquals(folder, parts.uri())
+        val child = assertNotNull(BookmarkCodec.child(folder, listOf("a.epub")))
+        assertEquals("content://org.example.libri.files/b/$key/tree/Books/document/Books%2Fa.epub", child)
+        assertEquals(listOf("a.epub"), assertNotNull(BookmarkCodec.parse(child)).path)
+        // A pick made now has this build's authority.
+        assertTrue(BookmarkCodec.address(byteArrayOf(1), "x", false).startsWith("content://${BookmarkCodec.AUTHORITY}/"))
+    }
 }

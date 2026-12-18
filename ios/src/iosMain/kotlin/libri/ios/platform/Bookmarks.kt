@@ -24,6 +24,9 @@ import platform.Foundation.NSURLBookmarkResolutionWithoutUI
  * every display segment percent-encoded (so "/" in a display path stays inside its segment, as in Android's
  * `primary%3ABooks`), the bookmark in URL-safe base64. The bookmark comes first because the shared code reads what follows
  * "tree" up to the next "/" (core's folderPath, BookAccess.folderName), and a query there would be part of the name. The older form `bookmark:<base64>[/<seg>...]` is still read (and written back as it came).
+ * So is an address whose authority is another one ending in ".files" (one made by a build under another bundle id, or
+ * restored from its backup): the bookmark is the whole of what it needs, and it keeps its authority, so a book found
+ * again in a folder has the same address as before.
  * A file found inside a picked folder is the folder's bookmark and a path: the folder's one permission reaches all its
  * files, as Android's tree URIs do, and nothing is made for each file.
  */
@@ -32,13 +35,19 @@ object BookmarkCodec {
     const val PREFIX = "bookmark:"
 
     const val AUTHORITY = "io.github.sadsnake1.libri.files"
-    private const val CONTENT = "content://$AUTHORITY/"
+    private const val CONTENT = "content://"
 
     /**
      * The bookmark part and the relative path ("" for a pick itself) of an address; `label` is the display path a content
      * address carries (null for an older `bookmark:` one), `tree` whether the pick is a folder.
      */
-    class Parts(val key: String, val path: List<String>, val label: String? = null, val tree: Boolean = false) {
+    class Parts(
+        val key: String,
+        val path: List<String>,
+        val label: String? = null,
+        val tree: Boolean = false,
+        val authority: String = AUTHORITY,
+    ) {
         val isRoot: Boolean get() = path.isEmpty()
 
         fun uri(): String {
@@ -49,7 +58,7 @@ object BookmarkCodec {
                 tree -> "tree/$id/document/" + escapeSegment(label + "/" + path.joinToString("/"))
                 else -> "document/$id"
             }
-            return "${CONTENT}b/$key/$where"
+            return "content://$authority/b/$key/$where"
         }
     }
 
@@ -82,13 +91,16 @@ object BookmarkCodec {
     }
 
     private fun parseContent(uri: String): Parts? {
-        val segments = uri.substring(CONTENT.length).split('/').filter { it.isNotEmpty() }
+        val all = uri.substring(CONTENT.length).split('/')
+        val authority = all[0]
+        if (!authority.endsWith(".files")) return null
+        val segments = all.drop(1).filter { it.isNotEmpty() }
         if (segments.size < 4 || segments[0] != "b") return null
         val key = segments[1]
         val rest = segments.subList(2, segments.size)
         return when {
-            rest.size == 2 && rest[0] == "document" -> Parts(key, emptyList(), unescapeSegment(rest[1]), false)
-            rest.size == 2 && rest[0] == "tree" -> Parts(key, emptyList(), unescapeSegment(rest[1]), true)
+            rest.size == 2 && rest[0] == "document" -> Parts(key, emptyList(), unescapeSegment(rest[1]), false, authority)
+            rest.size == 2 && rest[0] == "tree" -> Parts(key, emptyList(), unescapeSegment(rest[1]), true, authority)
             rest.size == 4 && rest[0] == "tree" && rest[2] == "document" -> {
                 val label = unescapeSegment(rest[1])
                 val id = unescapeSegment(rest[3])
@@ -96,14 +108,14 @@ object BookmarkCodec {
                 val path = id.substring(label.length + 1).split('/').filter { it.isNotEmpty() }
                 // A segment that climbs out of the folder is no address of a file in it.
                 if (path.any { it == ".." }) return null
-                Parts(key, path, label, true)
+                Parts(key, path, label, true, authority)
             }
             else -> null
         }
     }
 
     /** The address of `name` (a path under it) inside the pick `uri` is a folder's. */
-    fun child(folderUri: String, path: List<String>): String? = parse(folderUri)?.let { Parts(it.key, it.path + path, it.label, tree = it.label != null).uri() }
+    fun child(folderUri: String, path: List<String>): String? = parse(folderUri)?.let { Parts(it.key, it.path + path, it.label, tree = it.label != null, authority = it.authority).uri() }
 }
 
 /** A bookmark made and read back: the URL (security scope open), and whether the system says the bookmark is stale. */
