@@ -17,7 +17,31 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      # :engine and :core are Kotlin Multiplatform modules: their JVM tests are jvmTest, not test.
       - name: Tests
-        run: ./gradlew test
+        run: ./gradlew test jvmTest
       - name: Lint
         run: ./gradlew :app:lintDebug
+
+  # The iOS app (docs/ios/README.md): the iOS tests of every multiplatform module on a simulator, then the app
+  # itself, built for the simulator without signing.
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: A simulator
+        run: |
+          SIM=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r,v in d.items() if "iOS" in r for x in v if x["name"].startswith("iPad")))')
+          echo "SIM=$SIM" >> "$GITHUB_ENV"
+      - name: iOS tests
+        run: ./gradlew iosSimulatorArm64Test -Plibri.simulator="$SIM"
+      - name: The app
+        working-directory: iosApp
+        run: >
+          xcodebuild -project Libri.xcodeproj -scheme Libri -configuration Debug
+          -destination "id=$SIM" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
