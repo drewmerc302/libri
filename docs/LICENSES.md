@@ -70,3 +70,24 @@ future where Media3's player service answers with one.
 | Firebase: components, annotations, encoders, encoders-json | ML Kit | Apache License 2.0 |
 | OkHttp 3.0.0, Okio 1.6.0 | ML Kit | Apache License 2.0 |
 | javax.inject | ML Kit (datatransport) | Apache License 2.0 |
+
+## The iOS build
+
+The iOS build (`docs/ios/README.md`) ships the same app code, the same fonts and icons, and these besides. Nothing of
+Media3 or ML Kit is in it.
+
+| What ships | License | What it asks |
+|---|---|---|
+| Compose Multiplatform (runtime, UI, foundation) and skiko, which host the app's views and draw them | Apache License 2.0 | Include the license text and any NOTICE file |
+| Skia, inside skiko, with the third-party code Skia builds in | BSD 3-clause for Skia; its parts under their own licenses (not yet listed) | Include the copyright notices and license texts |
+| The engine's Unicode tables for iOS (`engine/src/port/common/kotlin/libri/engine/port/`: Unicode character data, and ICU 79.1's compiled line breaking rules), made by `tools/unicode` | Unicode License V3 | Include the notice: `app/src/main/assets/licenses/Unicode-3.0.txt` |
+| The iOS frameworks (UIKit, AVFoundation, PDFKit, Translation…) | Not shipped: they are on the device | Nothing |
+
+Open, for a decision before an iOS release:
+
+- **The About screen** lists its license files by hand (`AboutPages.kt`), so it does not show `Unicode-3.0.txt` or
+  the Skia notices yet. Android does not need them: nothing on the JVM side references the tables, so R8 leaves them out of the APK.
+- **The line breaker follows ICU's code.** `LineBreakRules.kt` runs ICU's compiled rules with the loop of ICU's
+  `RuleBasedBreakIterator.handleNext`, so that Libri breaks lines on iOS exactly where ICU (and so Android) does. That
+  is code translated from another project, which this page says Libri has none of. ICU's license allows it with the
+  notice above; whether Libri wants it is a call for the project.

@@ -72,6 +72,8 @@ The app itself uses just two: Media3, to play audiobooks, and ML Kit, to transla
 
 Grab the APK from [Releases](../../releases) and open it on your phone. Android 15 or newer.
 
+An experimental iOS build, the same app for iPhone and iPad, builds from source: see [docs/ios](docs/ios/README.md).
+
 ## Bugs
 
 **Settings › About › Report a problem › Copy report**, then paste it in a [new issue](../../issues).

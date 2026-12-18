@@ -41,6 +41,10 @@ dependencies (Media3 and ML Kit). This file says how it is put together and why.
 library be tested in seconds on a computer, and what keeps the phone-specific code small enough to
 check by hand on a phone.
 
+The iOS build is two more modules on top, `:droid` (the Android APIs `:app` uses, for iOS) and `:ios` (which
+compiles `:app`'s own sources against it), with `engine` and `core` built for iOS as well as the JVM. See
+[ios/README.md](ios/README.md).
+
 ## How the phone is reached
 
 Through a handful of small interfaces, each with one Android implementation in `app/platform` (or
