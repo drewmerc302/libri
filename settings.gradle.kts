@@ -1,5 +1,6 @@
 // Libri, native. The arrows only ever point down this list:
 //   :app    Android: the screens, the page view, the phone behind its interfaces
+//   :droid  the Android APIs :app uses, for iOS, on Skia and UIKit
 //   :desk   a desktop tool for working on the engine without a phone
 //   :core   what the app knows (library, stats, settings…), pure Kotlin (JVM and iOS)
 //   :engine book in, pages out, pure Kotlin (JVM and iOS)
@@ -12,7 +13,7 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "libri"
-include(":engine", ":core", ":desk", ":unicode")
+include(":engine", ":core", ":desk", ":droid", ":unicode")
 project(":unicode").projectDir = file("tools/unicode")
 
 // :app needs an Android SDK (ANDROID_HOME, or sdk.dir in local.properties). A checkout without one,
