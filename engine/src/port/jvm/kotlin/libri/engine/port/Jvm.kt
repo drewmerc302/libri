@@ -88,6 +88,8 @@ actual class BidiLevels actual constructor(text: CharArray, length: Int, rtl: Bo
     actual fun levelAt(i: Int): Int = b.getLevelAt(i)
 }
 
+actual typealias IdentityHashMap<K, V> = java.util.IdentityHashMap<K, V>
+
 actual class ConcurrentHashMap<K, V> private constructor(private val inner: java.util.concurrent.ConcurrentHashMap<K, V>) : MutableMap<K, V> by inner {
     actual constructor() : this(java.util.concurrent.ConcurrentHashMap())
     actual fun putIfAbsent(key: K, value: V): V? = inner.putIfAbsent(key, value)

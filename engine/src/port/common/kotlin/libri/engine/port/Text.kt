@@ -171,6 +171,9 @@ class AtomicInteger(initial: Int = 0) {
     fun incrementAndGet(): Int = v.incrementAndFetch()
 }
 
+/** java.util.IdentityHashMap: keys match by reference, not by equals. */
+expect class IdentityHashMap<K, V>() : MutableMap<K, V>
+
 /** The calls the engine makes on java.util.concurrent.ConcurrentHashMap. */
 expect class ConcurrentHashMap<K, V>() : MutableMap<K, V> {
     fun putIfAbsent(key: K, value: V): V?

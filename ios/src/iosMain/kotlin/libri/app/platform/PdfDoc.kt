@@ -18,9 +18,11 @@ import platform.Foundation.NSURL
  * A PDF through PDFKit and CoreGraphics (see libri.ios.platform.PdfKitDoc), which give page text, search, selection and
  * links; the contents list and most links come from the engine's own readers (PdfOutline, PdfLinks), as on Android. Every
  * call is made on the reading thread and holds this object's lock. `descriptor` is owned from here on. A file that asks for a
- * password opens with [locked] true; [unlock] opens it with one.
+ * password opens with [locked] true; [unlock] opens it with one. `source` is Android's fallback text reader on Android
+ * 13 and 14; PDFKit reads the text on every iOS, so it goes unused here.
  */
-class PdfDoc(private val descriptor: ParcelFileDescriptor) {
+@Suppress("UNUSED_PARAMETER")
+class PdfDoc(private val descriptor: ParcelFileDescriptor, source: ByteSource? = null) {
     private var doc: PdfKitDoc? = null
     private val sizes = HashMap<Int, FloatArray>()
 

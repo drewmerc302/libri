@@ -15,6 +15,7 @@ import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.sizeOf
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
+import kotlin.native.identityHashCode
 import libri.engine.port.linebreak.LineBreakRules
 import libri.engine.port.unicode.UnicodeData
 import platform.CoreFoundation.CFRelease
@@ -200,6 +201,32 @@ actual class BidiLevels actual constructor(text: CharArray, private val length: 
     private val para = if (rtl) 1 else 0
     private val levels = libri.engine.port.bidi.UnicodeBidi.levels(text, length, para)
     actual fun levelAt(i: Int): Int = if (i < 0 || i >= length) para else levels[i].toInt()
+}
+
+/** A key that matches only itself. */
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+private class Ref<K>(val key: K) {
+    override fun equals(other: Any?): Boolean = other is Ref<*> && other.key === key
+    override fun hashCode(): Int = key.identityHashCode()
+}
+
+actual class IdentityHashMap<K, V> actual constructor() : AbstractMutableMap<K, V>() {
+    private val map = HashMap<Ref<K>, V>()
+    // Note: a copy; the engine only gets, puts and clears.
+    override val entries: MutableSet<MutableMap.MutableEntry<K, V>>
+        get() = map.entries.mapTo(LinkedHashSet()) { e ->
+            object : MutableMap.MutableEntry<K, V> {
+                override val key: K get() = e.key.key
+                override val value: V get() = e.value
+                override fun setValue(newValue: V): V = e.setValue(newValue)
+            }
+        }
+    override val size: Int get() = map.size
+    override fun containsKey(key: K): Boolean = map.containsKey(Ref(key))
+    override fun get(key: K): V? = map[Ref(key)]
+    override fun put(key: K, value: V): V? = map.put(Ref(key), value)
+    override fun remove(key: K): V? = map.remove(Ref(key))
+    override fun clear() = map.clear()
 }
 
 // ---- Concurrency ----

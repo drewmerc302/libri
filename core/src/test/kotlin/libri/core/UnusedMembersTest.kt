@@ -35,13 +35,10 @@ class UnusedMembersTest {
         // The port layer (src/port), each unused here for its reason.
         // Inline: used where it is inlined, which leaves no call for this test to see.
         "libri.core.port.ConcurrencyKt.withLock",
-        // Core only sets a thread's isDaemon; the property's getter is the other half of it.
-        "libri.core.port.Thread.isDaemon",
         // The engine's port: Java's members it carries whole, of which the engine and core call some overloads.
         "libri.engine.port.Character.isLowerCase",
         "libri.engine.port.JvmKt.withLock",
         "libri.engine.port.LangKt.initCause",
-        "libri.engine.port.System.arraycopy",
         // The engine's Unicode tables, common code that only Apple's actuals call (the JVM's go to java.lang.Character).
         "libri.engine.port.unicode.UnicodeData.digit",
         "libri.engine.port.unicode.UnicodeData.isLetterOrDigit",

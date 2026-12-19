@@ -40,6 +40,7 @@ Checks: `:droid:compileKotlinIosArm64`, `:droid:compileKotlinIosSimulatorArm64`,
 | Picture | skia PictureRecorder | beginRecording/endRecording/draw/width/height | None known. |
 | RenderNode | skia Picture + transform/alpha | ctor(name), setPosition, left/top/right/bottom, translationX/Y/Z, alpha, scaleX/Y, rotation, pivotX/Y, clipToBounds (default true), beginRecording/endRecording/hasDisplayList/discardDisplayList, setHasOverlappingRendering, setForceDarkAllowed, setUseCompositingLayer | Replays on the CPU/skia path of whichever canvas draws it. Alpha is applied as a layer. translationZ and elevation are stored, not drawn. |
 | HardwareBufferRenderer (+ RenderRequest, RenderResult) | draws the root RenderNode into the buffer's raster Bitmap | setContentRoot, obtainRenderRequest().setColorSpace().draw(executor, callback), RenderResult.status/fence, close | Minimal. Rendering is synchronous; the callback is run through the executor afterwards; the fence is already signaled. |
+| HardwareRenderer (+ FrameRenderRequest) | none | isOpaque, setSurface, setContentRoot, createRenderRequest().setVsyncTime().setWaitForPresent().syncAndDraw(), clearContent, destroy, SYNC_OK, SYNC_REDRAW_REQUESTED | Types only: Baker uses it below API 34, and droid presents 36, so every call throws. |
 | Typeface (+ Builder, CustomFallbackBuilder) | skia Typeface (FontMgr and makeFromData, variation via makeClone) | DEFAULT/DEFAULT_BOLD/SANS_SERIF/SERIF/MONOSPACE, NORMAL/BOLD/ITALIC/BOLD_ITALIC, create(family, style), create(family, weight, italic), create(base, style), createFromAsset, createFromFile, defaultFromStyle, weight, isBold, isItalic, style, Builder(assets,path / path / File).setWeight/setItalic/setFontVariationSettings/setTtcIndex/setFallback/build (nullable), CustomFallbackBuilder(FontFamily).setStyle/setSystemFallback/build | System families map to Helvetica Neue, Georgia, Menlo (with fallbacks). Weight on a static system face is chosen from the styles the family offers (fakeBold synthesizes bold when none is). Variable bundled fonts take their weight from the `wght` axis when it exists. |
 | fonts.Font, fonts.FontFamily, fonts.FontStyle | wrappers over the same Typeface data | Font.Builder(ByteBuffer / AssetManager+path / File).setWeight/setSlant/setFontVariationSettings/build; FontFamily.Builder(font).addFont/build; FontStyle constants | Slant is italic or not. |
 | text.LineBreaker | constants only | BREAK_STRATEGY_*, HYPHENATION_FREQUENCY_*, JUSTIFICATION_MODE_* | No breaking logic; belongs with android.text. |
@@ -50,7 +51,15 @@ Checks: `:droid:compileKotlinIosArm64`, `:droid:compileKotlinIosSimulatorArm64`,
 | Class | Backing | Members | Differences |
 |---|---|---|---|
 | HardwareBuffer | a raster Bitmap | create(w,h,format,layers,usage), width/height/format, close/isClosed, USAGE and format constants | Not shareable with other processes or GPUs. |
-| SyncFence | none | await(Duration) returns true, close | Always signaled. |
+| SyncFence | none | await(Duration) returns true, isValid, close | Always signaled. |
+| DataSpace | constants | DATASPACE_SRGB | Android's values. |
+
+## android.media and android.view.Surface (needed by Baker below API 34)
+
+| Class | Backing | Members | Differences |
+|---|---|---|---|
+| media.ImageReader (+ Builder), media.Image | none | Builder(w,h).setMaxImages/setDefaultHardwareBufferFormat/setDefaultDataSpace/setUsage/build, newInstance, surface, acquireLatestImage, close; Image.fence/hardwareBuffer/close | Types only, as HardwareRenderer: every call throws. |
+| view.Surface | none | none | A type only. |
 
 ## android.os
 

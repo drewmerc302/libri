@@ -57,6 +57,7 @@ class HardwareBuffer private constructor(
 class SyncFence internal constructor() : AutoCloseable {
     fun await(timeout: Duration): Boolean = true
     fun awaitForever(): Boolean = true
+    val isValid: Boolean get() = true
     fun isValid(): Boolean = true
     override fun close() {}
 }
