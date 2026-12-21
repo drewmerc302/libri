@@ -67,6 +67,45 @@ class ShadersAndOsTest {
         return b
     }
 
+    /** The ink is drawn on the graphics chip and, in the background, on the CPU: a page must look the same either way. */
+    @Test fun graphicsChipDrawsWhatTheCpuDraws() {
+        // Gradle's simulator tests run standalone, which has no Metal: there this passes without checking. To check, run the
+        // test binary in a booted simulator (xcrun simctl spawn <udid> <test.kexe> --ktest_filter='*graphicsChip*').
+        if (platform.Metal.MTLCreateSystemDefaultDevice() == null) return
+        val w = 96
+        val h = 64
+        fun node(draw: (Canvas) -> Unit) = RenderNode("page").also { n ->
+            n.setPosition(0, 0, w, h)
+            draw(n.beginRecording(w, h))
+            n.endRecording()
+        }
+        val plain = node { c ->
+            c.drawRect(0f, 0f, 48f, 64f, Paint().apply { color = Color.rgb(200, 60, 20) })
+            c.drawRect(48f, 0f, 96f, 32f, Paint().apply { color = Color.argb(128, 20, 60, 200) })
+        }
+        val onChip = bitmap(w, h, Color.GREEN)
+        assertTrue(android.graphics.GpuBaker.draw(plain, onChip), "drawn on the chip")
+        assertColor(Color.rgb(200, 60, 20), onChip.getPixel(10, 10), 1, "solid")
+        assertColor(Color.argb(128, 20, 60, 200), onChip.getPixel(70, 10), 2, "half clear")
+        assertEquals(0, onChip.getPixel(70, 50), "what was in the bitmap before is gone")
+
+        val letters = bitmap(w, h).also { Canvas(it).drawRect(20f, 20f, 70f, 44f, Paint().apply { color = Color.BLACK }) }
+        for ((name, src) in listOf("ink" to ink, "lab" to lab)) {
+            val s = RuntimeShader(src)
+            setAll(s, src)
+            s.setInputShader("content", BitmapShader(letters, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP))
+            val page = node { c -> c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = s }) }
+            val cpu = bitmap(w, h).also { Canvas(it).drawRenderNode(page) }
+            val gpu = bitmap(w, h)
+            assertTrue(android.graphics.GpuBaker.draw(page, gpu), name)
+            assertTrue(inked(cpu) > 0, "$name shows something")
+            var off = 0L
+            for (y in 0 until h) for (x in 0 until w) off += kotlin.math.abs((cpu.getPixel(x, y) ushr 24) - (gpu.getPixel(x, y) ushr 24))
+            val mean = off.toDouble() / (w * h)
+            assertTrue(mean < 4.0, "$name: the two differ by $mean of 255 on average")
+        }
+    }
+
     @Test fun programsWereFound() {
         assertTrue(ink.contains("half4 main"), "INK")
         assertTrue(lab.contains("half4 main"), "LAB")

@@ -6,7 +6,8 @@ import java.util.concurrent.Executor
 import java.util.function.Consumer
 
 /**
- * Renders a RenderNode into a HardwareBuffer. Skia draws it on the calling thread, immediately; the callback is run
+ * Renders a RenderNode into a HardwareBuffer. Skia draws it through Metal (GpuBaker) and the pixels are read back, all
+ * before the call returns; the callback is run
  * through the executor as Android's is, with a fence that is already signaled. Minimal: only what Baker needs.
  */
 class HardwareBufferRenderer(private val buffer: HardwareBuffer) : AutoCloseable {
@@ -30,7 +31,11 @@ class HardwareBufferRenderer(private val buffer: HardwareBuffer) : AutoCloseable
             val root = content
             val result = try {
                 check(!buffer.isClosed) { "The buffer is closed" }
-                if (root != null) Canvas(buffer.raster).drawRenderNode(root)
+                // On the graphics chip, as Android's; on the CPU where that cannot be (in the background, no Metal).
+                if (root != null && !GpuBaker.draw(root, buffer.raster)) {
+                    buffer.raster.eraseColor(0)
+                    Canvas(buffer.raster).drawRenderNode(root)
+                }
                 RenderResult(RenderResult.SUCCESS, SyncFence())
             } catch (e: Exception) {
                 RenderResult(RenderResult.ERROR_UNKNOWN, SyncFence())
