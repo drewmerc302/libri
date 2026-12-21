@@ -2,7 +2,36 @@
 
 This is an iOS build of Libri: the same app, not a rewrite. The screens, the page view, the ink and paper, the
 library, stats and settings are the Android app's own Kotlin sources, compiled for iOS. Experimental: it has run on
-an iPad simulator and on one real iPad mini, and has not been tried on an iPhone.
+an iPad simulator, a real iPad mini and a real iPhone 15 Pro.
+
+## Sync with Libri
+
+This branch follows [Sadsnake1/libri](https://github.com/Sadsnake1/libri) `main`: each upstream release is merged in,
+and whatever it needs on iOS is ported in the merge itself, so the branch always builds and passes its tests.
+
+| Upstream | Merged into this branch | What the iOS side needed |
+|---|---|---|
+| Libri 102 (`3b0f7ab`, 2026-12-21) | `cbdb8c7`, 2026-12-21 | Word breaking for text selection with E-ink on, through Foundation; droid gained `Trace`, `Process` start times, frame metrics, `PathInterpolator`, `GradientDrawable`, text outlines and ScrollView keys; a Unicode class Kotlin/Native lacks (`\p{N}`) rewritten |
+| Android 13 support (`6b7f7c5`, [#1](https://github.com/Sadsnake1/libri/pull/1)) | `a966097`, 2026-12-19 | Nothing beyond the merge |
+| README: downloads badge (`49ac9f5`, 2026-12-16) | the base of the port | |
+
+Up to date with upstream `main` as of 2026-12-21.
+
+## Fixes since the first push
+
+Newest first. Each one is in [DIVERGENCES.md](DIVERGENCES.md) where it changes behavior shared with Android.
+
+- **Wheels with E-ink on** (`d35c90d`): with E-ink on a wheel does not roll, so a swipe moved the font, ink or paper
+  choice one row with nothing to see, and a tap did nothing. A swipe or a tap on the picked row now opens the menu
+  of choices.
+- **A library restored on another device** (`9eb11a5`): an iOS folder bookmark works only on the device that made
+  it, so a backup restored on a second device left every book asking for its folder, and picking it again added a
+  new folder. Now the old addresses read through the folder picked on this device under the same name, and the folder
+  asked for again keeps its address.
+- **Libri 102 crash at launch** (in `cbdb8c7`): a regular expression using `\p{N}`, which Kotlin/Native does not
+  support, failed the first time the library showed. Rewritten, with a test that runs on iOS.
+- **Addresses from another bundle id** (`f893965`): books added by a build signed under another bundle id read again.
+- **App icon** (`76be3fa`): the Android app's icon, for the iOS app.
 
 <p align="center">
   <img src="shots/library.png" width="30%" alt="The library, dark theme">
@@ -84,12 +113,12 @@ After editing `project.yml`, run `xcodegen generate` in `iosApp` and commit both
 
 | Suite | Tests |
 |---|---|
-| engine, JVM | 323 |
+| engine, JVM | 413 |
 | engine, iOS simulator | 15 |
-| core, JVM | 794 |
-| core, iOS simulator | 21 |
+| core, JVM | 892 |
+| core, iOS simulator | 22 |
 | droid, iOS simulator | 265 |
-| ios, iOS simulator | 111 |
+| ios, iOS simulator | 115 |
 
 `.github/workflows/check.yml` runs the JVM tests and Android lint on Linux, and the iOS tests and the app build on macOS.
 
@@ -126,7 +155,7 @@ Known problems:
 - **A crash** freezes the app for a few seconds while the crash report is cleaned, because the report's regular
   expressions are slow on Kotlin/Native.
 
-Not tried yet: an iPhone, VoiceOver itself (only its accessibility tree was checked), opening a book in place from
+Not tried yet: VoiceOver itself (only its accessibility tree was checked), opening a book in place from
 iCloud Drive, and a long background audio session. Four audio playback tests are skipped in the simulator's test
 runner, where AVPlayer cannot play.
 

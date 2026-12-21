@@ -77,7 +77,7 @@ Grab the APK from [Releases](../../releases) and open it on your phone. Android 
 
 - **[s-ishrak](https://github.com/s-ishrak)**, for bringing Libri to Android 13 and up ([#1](https://github.com/Sadsnake1/libri/pull/1)).
 
-An experimental iOS build, the same app for iPhone and iPad, builds from source: see [docs/ios](docs/ios/README.md).
+An experimental iOS build, the same app for iPhone and iPad, builds from source: see [docs/ios](docs/ios/README.md) for how to build it, what works, its fixes, and which Libri release it is in step with.
 
 ## Bugs
 
