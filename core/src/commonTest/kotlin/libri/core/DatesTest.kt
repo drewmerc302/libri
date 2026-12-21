@@ -13,7 +13,6 @@ import libri.core.stats.offsetFor
 import libri.core.stats.pageOf
 import libri.core.stats.periodPhrase
 import libri.core.stats.periodRange
-import libri.core.stats.periodShort
 import libri.core.stats.periodTitle
 import libri.core.stats.previousName
 import libri.core.stats.rangeOf
@@ -165,7 +164,6 @@ class DatesTest {
                     val r = periodRange(kind, offset, now, zone)
                     p.eq("$z periodRange $kind $offset", "${iso(r.start)} ${iso(r.end)}")
                     p.eq("$z title $kind $offset", periodTitle(r, zone))
-                    p.eq("$z short $kind $offset", periodShort(r, zone))
                     p.eq("$z phrase $kind $offset", periodPhrase(r, now, zone))
                 }
             }
