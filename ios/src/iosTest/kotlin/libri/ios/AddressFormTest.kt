@@ -141,6 +141,64 @@ class AddressFormTest {
         assertEquals(null, BookmarkCodec.parse("content://com.android.providers/b/abc/tree/x"))
     }
 
+    /** A folder address made on another device: a bookmark this one cannot resolve, under the same display name. */
+    private fun elsewhere(name: String, vararg path: String): String {
+        val folder = "content://org.example.libri.files/b/${BookmarkCodec.encode(byteArrayOf(1, 2, 3, 4))}/tree/Files%2F$name"
+        return if (path.isEmpty()) folder else assertNotNull(BookmarkCodec.child(folder, path.toList()))
+    }
+
+    /** A library brought from another device reads again once its folder is picked here, as on Android once access is given. */
+    @Test fun aRestoredLibraryReadsOnceItsFolderIsPickedHere() {
+        val dir = File(Scratch.dir(), "Calibre-Kindle")
+        val book = Scratch.write(File(File(dir, "Author"), "a.epub"), "ONE")
+        val pickers = FakePickers()
+        val io = files(pickers)
+        val old = elsewhere("Calibre-Kindle", "Author", "a.epub")
+        assertEquals(listOf(false), io.canRead(listOf(old)).toList())
+        pickFolder(io, pickers, dir)
+        assertEquals(listOf(true), io.canRead(listOf(old)).toList())
+        val path = assertNotNull(io.pathOf(old))
+        assertTrue(path.endsWith("/Calibre-Kindle/Author/a.epub") && book.exists(), path)
+    }
+
+    /** Two folders held under the same name: which one an old address meant cannot be told, so it stays unread. */
+    @Test fun twoHeldFoldersOfOneNameLeaveTheOldAddressUnread() {
+        val pickers = FakePickers()
+        val io = files(pickers)
+        for (place in listOf("one", "two")) {
+            val dir = File(File(Scratch.dir(), place), "Books")
+            Scratch.write(File(dir, "a.epub"), place)
+            pickFolder(io, pickers, dir)
+        }
+        assertEquals(listOf(false), io.canRead(listOf(elsewhere("Books", "a.epub"))).toList())
+    }
+
+    /** The folder asked for again comes back under its old address: the library sees the folder it knows, not a new one. */
+    @Test fun theFolderAskedForAgainKeepsItsAddress() {
+        val dir = File(Scratch.dir(), "Calibre-Kindle")
+        Scratch.write(File(dir, "a.epub"), "ONE")
+        val pickers = FakePickers()
+        val io = files(pickers)
+        val old = elsewhere("Calibre-Kindle")
+        pickers.folder = NSURL.fileURLWithPath(dir.getPath())
+        var got: FolderRef? = null
+        io.pickFolder(old) { got = it }
+        assertEquals(old, assertNotNull(got).uri)
+        assertEquals(listOf(true), io.canRead(listOf(assertNotNull(BookmarkCodec.child(old, listOf("a.epub"))))).toList())
+
+        // Here, the same folder picked again keeps its address and holds one grant; another folder of the same name does not.
+        val first = pickFolder(io, pickers, dir)
+        val held = io.keptGrants()
+        pickers.folder = NSURL.fileURLWithPath(dir.getPath())
+        io.pickFolder(first.uri) { got = it }
+        assertEquals(first.uri, assertNotNull(got).uri)
+        assertEquals(held, io.keptGrants())
+        val other = File(File(Scratch.dir(), "elsewhere"), "Calibre-Kindle").also { Scratch.write(File(it, "b.epub"), "TWO") }
+        pickers.folder = NSURL.fileURLWithPath(other.getPath())
+        io.pickFolder(first.uri) { got = it }
+        assertTrue(assertNotNull(got).uri != first.uri)
+    }
+
     /** An address a build under another bundle id made (or its backup holds) is read, and its files keep its authority. */
     @Test fun anotherBuildsAddressesReadAndKeepTheirAuthority() {
         val key = BookmarkCodec.encode(byteArrayOf(9, 8, 7))

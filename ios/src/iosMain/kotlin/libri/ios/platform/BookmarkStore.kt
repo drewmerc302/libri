@@ -32,6 +32,9 @@ class BookmarkStore(private val file: File) {
 
     fun isKept(uri: String): Boolean = synchronized(grants) { uri in grants }
 
+    /** The addresses held as lasting grants, oldest first. */
+    fun keptAddresses(): List<String> = synchronized(grants) { grants.toList() }
+
     fun keep(uri: String) = synchronized(grants) { if (grants.add(uri)) save() }
 
     fun drop(uri: String) = synchronized(grants) {

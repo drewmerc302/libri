@@ -162,7 +162,7 @@ class Bookmarks(private val store: BookmarkStore) {
      */
     fun resolve(uri: String): NSURL? {
         val parts = BookmarkCodec.parse(uri) ?: return null
-        val base = base(parts.key) ?: return null
+        val base = base(parts.key) ?: sameFolder(parts) ?: return null
         var url = base
         for (segment in parts.path) url = url.URLByAppendingPathComponent(segment) ?: return null
         return url
@@ -180,6 +180,32 @@ class Bookmarks(private val store: BookmarkStore) {
         }
         held[key] = Held(resolved.url, scoped)
         resolved.url
+    }
+
+    /**
+     * A folder whose bookmark does not resolve on this device (made on another one and brought in with its library, as a
+     * restored backup brings them): read through the one folder held here under the same name, as Android reads a tree
+     * address again once the same folder is given access. Not when two held folders share the name, as which one is meant
+     * cannot be told; nor for a single picked file, which has only its name. Remembered for the life of the process only.
+     */
+    private fun sameFolder(parts: BookmarkCodec.Parts): NSURL? {
+        if (!parts.tree) return null
+        val label = parts.label ?: return null
+        val matches = store.keptAddresses().mapNotNull { BookmarkCodec.parse(it) }
+            .filter { it.tree && it.isRoot && it.label == label && it.key != parts.key }
+            .distinctBy { it.key }
+        val match = matches.singleOrNull() ?: return null
+        val url = base(match.key) ?: return null
+        // The match's own entry holds the scope open; this one only points at it.
+        synchronized(held) { held[parts.key] = Held(url, false) }
+        return url
+    }
+
+    /** Whether two addresses are picked folders (not files in them) shown under the same name ("Files/Books"). */
+    fun sameNamed(a: String, b: String): Boolean {
+        val x = BookmarkCodec.parse(a) ?: return false
+        val y = BookmarkCodec.parse(b) ?: return false
+        return x.tree && y.tree && x.isRoot && y.isRoot && x.label != null && x.label == y.label
     }
 
     /** Lets go of an address's scope and drops it from the grants. */

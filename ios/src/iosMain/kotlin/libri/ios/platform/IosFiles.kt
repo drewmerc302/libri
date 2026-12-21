@@ -72,7 +72,17 @@ class IosFiles(
         pickers.openFolder(start) { url ->
             if (url == null) return@openFolder done(null)
             threads.background {
-                val uri = bookmarks.keep(url, tree = true)
+                val made = bookmarks.keep(url, tree = true)
+                // The folder asked for again, picked: its old address is given back, as Android gives back the same tree
+                // address for the same folder, so the library sees the folder it knows (each pick here makes a new
+                // bookmark, so a new address). The old address reads through the new pick when its own bookmark does not
+                // resolve on this device (same name, as Android's tree id is the folder's path); a new pick it does not need
+                // is let go. Where the old one resolves, it must be the very folder.
+                val again = startAt?.takeIf {
+                    made != null && bookmarks.sameNamed(it, made) && (start == null || samePlace(start, url))
+                }
+                if (again != null && start != null && made != again) bookmarks.forget(made!!)
+                val uri = again ?: made
                 val folder = if (uri == null) null else FolderRef(Hash.of(uri), uri, url.lastPathComponent ?: "")
                 threads.main { done(folder) }
             }
@@ -315,6 +325,12 @@ class IosFiles(
         val size = (a[NSFileSize] as? NSNumber)?.longLongValue ?: -1L
         val date = a[NSFileModificationDate] as? NSDate
         Pair(size, date?.let { (it.timeIntervalSince1970 * 1000).toLong() } ?: 0L)
+    }
+
+    /** Whether two URLs name the same place, their paths made standard (no trailing slash, no "/private" alias). */
+    private fun samePlace(a: NSURL, b: NSURL): Boolean {
+        fun of(u: NSURL) = (u.URLByStandardizingPath?.URLByResolvingSymlinksInPath?.path ?: u.path)?.trimEnd('/')
+        return of(a) != null && of(a) == of(b)
     }
 
     private fun isDirectory(path: String): Boolean = memScoped {
