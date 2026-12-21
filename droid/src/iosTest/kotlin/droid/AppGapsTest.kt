@@ -97,4 +97,30 @@ class AppGapsTest {
         assertEquals("/tmp/a.epub", f.path)
         assertNotEquals(u, f)
     }
+
+    /**
+     * A colored mesh as Android draws it (the Curl's paper back is one): with no shader the vertex colors show as they
+     * are, whatever the paint's color; with a shader they modulate it.
+     */
+    @Test
+    fun vertexColorsShowAsTheyAreWithNoShaderAndModulateOne() {
+        val verts = floatArrayOf(0f, 0f, 8f, 0f, 0f, 8f, 8f, 8f)
+        val strip = Canvas.VertexMode.TRIANGLE_STRIP
+        val red = IntArray(4) { Color.RED }
+        val plain = bitmap(8, 8, Color.WHITE)
+        // The paint's own color (black, as a new Paint's) does not tint the mesh.
+        Canvas(plain).drawVertices(strip, 8, verts, 0, null, 0, red, 0, null, 0, 0, Paint())
+        assertEquals(Color.RED, plain.getPixel(4, 4))
+
+        val green = bitmap(8, 8, Color.GREEN)
+        val shaded = bitmap(8, 8, Color.WHITE)
+        val white = IntArray(4) { Color.WHITE }
+        val texs = floatArrayOf(0f, 0f, 8f, 0f, 0f, 8f, 8f, 8f)
+        val paint = Paint().apply { shader = android.graphics.BitmapShader(green, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP) }
+        Canvas(shaded).drawVertices(strip, 8, verts, 0, texs, 0, white, 0, null, 0, 0, paint)
+        assertEquals(Color.GREEN, shaded.getPixel(4, 4))
+        val dimmed = bitmap(8, 8, Color.WHITE)
+        Canvas(dimmed).drawVertices(strip, 8, verts, 0, texs, 0, IntArray(4) { Color.BLACK }, 0, null, 0, 0, paint)
+        assertEquals(Color.BLACK, dimmed.getPixel(4, 4))
+    }
 }

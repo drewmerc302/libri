@@ -253,7 +253,11 @@ open class Canvas {
         val cs = colors?.copyOfRange(colorOffset, colorOffset + vertexCount / 2)
         val ix = if (indices != null && indexCount > 0) indices.copyOfRange(indexOffset, indexOffset + indexCount) else null
         val m = when (mode) { VertexMode.TRIANGLES -> org.jetbrains.skia.VertexMode.TRIANGLES; VertexMode.TRIANGLE_STRIP -> org.jetbrains.skia.VertexMode.TRIANGLE_STRIP; VertexMode.TRIANGLE_FAN -> org.jetbrains.skia.VertexMode.TRIANGLE_FAN }
-        sk.drawVertices(m, pts, cs, tx, ix, org.jetbrains.skia.BlendMode.MODULATE, paint.skPaint())
+        // As Android: with no shader the vertex colors are drawn as they are (the paint's color is not used, only its
+        // alpha); with one, the shader's colors are modulated by them. Skia blends the paint's color in when it has no
+        // shader, which drew every colored mesh (the Curl's paper back) in the paint's black.
+        val blend = if (paint.shader == null && cs != null) org.jetbrains.skia.BlendMode.DST else org.jetbrains.skia.BlendMode.MODULATE
+        sk.drawVertices(m, pts, cs, tx, ix, blend, paint.skPaint())
         drew()
     }
 
