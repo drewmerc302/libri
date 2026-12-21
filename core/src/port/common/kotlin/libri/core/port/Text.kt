@@ -54,6 +54,13 @@ class CollationKey internal constructor(private val core: CollatorCore, private 
 // streams as they are. Java makes buffers and names the byte orders with statics, which a class shared with Apple
 // cannot declare: core reaches them through [ByteBuffers] and [ByteOrders] instead.
 
+/**
+ * BreakIterator.getWordInstance's segments of `text`, in order: each `start until end`, words and what lies between them
+ * on the JVM, the words alone on Apple (where each segment's first char decides, as it does for a caller, the same
+ * words are found).
+ */
+expect fun wordSegments(text: String, each: (start: Int, end: Int) -> Unit)
+
 /** java.nio.ByteOrder. */
 expect class ByteOrder
 

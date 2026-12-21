@@ -24,10 +24,13 @@ class XmlParser(private val names: Interner) {
     var xhtmlDoctype = false
         private set
 
+    private val noted = Noted()
+
     fun parse(s: CharArray, length: Int): Dom {
         wellFormed = true
         error = null
         xhtmlDoctype = false
+        noted.clear()
         val dom = Dom(names, maxOf(64, length / 20))
         var cur = 0
         // How deep cur stands, and how many elements opened past Limits.NESTING still await their end tags.
@@ -71,6 +74,7 @@ class XmlParser(private val names: Interner) {
                         else {
                             val at = dom.reserve(to - (i + 9))
                             System.arraycopy(s, i + 9, dom.chars, at, to - (i + 9))
+                            for (k in i + 9 until to) if (s[k].code >= Noted.FROM) noted.note(s[k])
                             dom.charCount += to - (i + 9)
                             dom.text(cur, at, dom.charCount)
                         }
@@ -100,6 +104,7 @@ class XmlParser(private val names: Interner) {
             }
         }
         if (cur != 0 || over > 0) bad("an element was never closed")
+        noted.into(dom)
         return dom
     }
 
@@ -158,7 +163,7 @@ class XmlParser(private val names: Interner) {
         var i = start
         while (i < end) {
             val c = s[i]
-            if (c != '&') { out[at++] = c; i++; continue }
+            if (c != '&') { out[at++] = c; i++; if (c.code >= Noted.FROM) noted.note(c); continue }
             var semi = i + 1
             while (semi < end && semi - i <= 32 && s[semi] != ';') semi++
             var cp = -1
@@ -174,7 +179,11 @@ class XmlParser(private val names: Interner) {
             if (cp >= 0x10000) {
                 out[at++] = Character.highSurrogate(cp)
                 out[at++] = Character.lowSurrogate(cp)
-            } else out[at++] = cp.toChar()
+                noted.note(Character.highSurrogate(cp))
+            } else {
+                out[at++] = cp.toChar()
+                if (cp >= Noted.FROM) noted.note(cp.toChar())
+            }
             i = semi + 1
         }
         dom.charCount = at

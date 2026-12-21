@@ -7,6 +7,8 @@ import libri.core.sync.SyncCancelled
 import libri.core.sync.SyncSound
 import libri.core.sync.SyncVoice
 import libri.core.sync.VoiceStopped
+import libri.core.sync.toAudioBeside
+import libri.core.sync.toBookBeside
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -16,6 +18,7 @@ import org.junit.Test
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /*
  * The reference's search_check (docs/sync/reference/search_check.py, its expected output in
@@ -210,6 +213,125 @@ class SyncSearchTest {
     }
 
     /**
+     * The last jump's work kept while the pair is open: a second jump to the same place, given what the first read and
+     * decoded, reads no sentence and decodes no sound, and lands where a new search lands; one to the book near it reads
+     * no sentence again.
+     */
+    @Test fun aJumpGivenTheLastJumpsWorkReadsAndDecodesNothingAndLandsTheSame() {
+        val made = MADE
+        val sound = sound(made.pcm)
+        val voice = SyncVoice { text -> sentence(text.substring(1, 6).toLong(), 1.0) }
+        val places = listOf(3930.0 to 166.83, 11749.0 to 602.70, 19585.0 to 1039.43, 27409.0 to 1475.52, 35231.0 to 1911.97).map { Known.Place(it.first, it.second) }
+        fun search(kept: Search.Work? = null) = Search(made.sentences, voice, sound, places = places, bar = 0.6, mapBar = null, kept = kept)
+        val first = search()
+        val a = first.toAudio(900)
+        val work = first.work()
+        first.forget()
+        assertNotNull(a)
+        val again = search(work)
+        val b = again.toAudio(900)
+        assertEquals("no sentence read again", 0.0, again.voiceS, 0.0)
+        assertEquals("no sound decoded again", 0.0, again.soundS, 0.0)
+        assertEquals(a!!.start, b!!.start, 1e-9)
+        val near = search(again.work()).also { it.toBook(a.start + 2.0) }
+        val fresh = search()
+        assertEquals("to the book, given the work: as a new search", fresh.toBook(a.start + 2.0)!!.sentence, search(work).toBook(a.start + 2.0)!!.sentence)
+        // The sound is held by the stretches decoded: a look at other seconds decodes its own. The voice's reading is kept:
+        // only the sentences of its minute the jump before did not read are read.
+        val freshNear = search().also { it.toBook(a.start + 2.0) }
+        assertTrue("to the book near the jump: only what the work lacked read, ${near.voiceS} s against ${freshNear.voiceS} s", near.voiceS < freshNear.voiceS / 4)
+    }
+
+    /** The made sound with `half` each side of each share (120 s round it in check18.py) covered by noise three times as loud as what it covers. */
+    private fun covered(pcm: ShortArray, shares: List<Double>, half: Double = 60.0): ShortArray {
+        val c = pcm.copyOf()
+        val dur = pcm.size / 16000.0
+        val rng = java.util.Random(3)
+        for (fr in shares) {
+            val a = ((fr * dur - half) * 16000).toInt()
+            val b = ((fr * dur + half) * 16000).toInt()
+            var sum = 0.0
+            for (i in a until b) sum += pcm[i].toDouble() * pcm[i]
+            val rms = sqrt(sum / (b - a))
+            for (i in a until b) c[i] = maxOf(-32000.0, minOf(32000.0, pcm[i] + rng.nextGaussian() * rms * 3.0)).toInt().toShort()
+        }
+        return c
+    }
+
+    /**
+     * Sideways before wide (check18.py): with music or an effect over three of its places, a pairing finds them narrow
+     * beside where they were looked for, 5 of 5, none wrong; the wrong book, covered the same, is still refused.
+     */
+    @Test fun aPairingWithThreePlacesCoveredFindsThemBesideAndTheWrongBookIsStillRefused() {
+        val made = MADE
+        val voice = SyncVoice { text -> sentence(text.substring(1, 6).toLong(), 1.0) }
+        for (shares in listOf(listOf(0.10, 0.50, 0.90), listOf(0.30, 0.50, 0.70))) {
+            val s = Search(made.sentences, voice, sound(covered(made.pcm, shares)), bar = 0.6, mapBar = null)
+            val p = s.pair()
+            val wrong = s.known.a.count { u -> val k = java.util.Arrays.binarySearch(s.c, u.ch).let { i -> if (i >= 0) i else -i - 1 }; made.starts[k]?.let { abs(it - u.t) > 1.0 } == true }
+            assertTrue("covered at $shares: accepted, ${p.found} of 5", p.accepted)
+            assertEquals("covered at $shares: places found", 5, p.found)
+            assertEquals("covered at $shares: places wrong", 0, wrong)
+        }
+        val wrongBook = SyncVoice { text -> sentence(5000 + text.substring(1, 6).toLong(), 1.0) }
+        val w = Search(made.sentences, wrongBook, sound(covered(made.pcm, listOf(0.10, 0.50, 0.90))), bar = 0.6, mapBar = null).pair()
+        assertFalse("the wrong book, covered: refused", w.accepted)
+        assertEquals(0, w.found)
+    }
+
+    /**
+     * Land beside (item 16, phone_search's to_audio_beside and to_book_beside): with 20 s of the sound covered round a
+     * sentence, neither jump finds it as it stands; beside, each lands on a sentence near it, at that sentence's own
+     * second. The wrong book lands nowhere, beside or not.
+     */
+    @Test fun aJumpToACoveredPlaceLandsBesideItAndTheWrongBookNowhere() {
+        val made = MADE
+        val voice = SyncVoice { text -> sentence(text.substring(1, 6).toLong(), 1.0) }
+        val places = listOf(3930.0 to 166.83, 11749.0 to 602.70, 19585.0 to 1039.43, 27409.0 to 1475.52, 35231.0 to 1911.97).map { Known.Place(it.first, it.second) }
+        val dur = made.pcm.size / 16000.0
+        val at = made.starts.getValue(900)
+        val sound = sound(covered(made.pcm, listOf((at + 2.0) / dur), half = 10.0))
+        fun search(v: SyncVoice = voice) = Search(made.sentences, v, sound, places = places, bar = 0.6, mapBar = null)
+        assertNull("to the sound as it stands: not found", search().toAudio(900))
+        val a = search().toAudioBeside(900)
+        assertNotNull("to the sound: beside", a)
+        assertTrue(a!!.beside)
+        assertTrue("another sentence: ${a.found.sentence}", a.found.sentence != 900)
+        assertEquals("at its own second", made.starts.getValue(a.found.sentence), a.found.start, 1.0)
+        assertTrue("near it: ${a.found.start - at} s", abs(a.found.start - at) < 90.0)
+        assertNull("to the book as it stands: not found", search().toBook(at + 2.0))
+        val b = search().toBookBeside(at + 2.0)
+        assertNotNull("to the book: beside", b)
+        assertTrue(b!!.beside)
+        val heard = at + 2.0 + b.offS
+        val truth = made.starts.entries.filter { it.value <= heard }.maxBy { it.value }.key
+        assertTrue("the sentence spoken ${b.offS} s away: ${b.found.sentence} against $truth", abs(b.found.sentence - truth) <= 1)
+        val wrong = SyncVoice { text -> sentence(5000 + text.substring(1, 6).toLong(), 1.0) }
+        assertNull("the wrong book, to the sound", search(wrong).toAudioBeside(500))
+        assertNull("the wrong book, to the book", search(wrong).toBookBeside(1000.0))
+    }
+
+    /**
+     * Guess first (phone_search's `at` given the map's own guess): a jump looks at the pair's guess first and lands on the
+     * same second as a jump that does not, asking for far less sound.
+     */
+    @Test fun aJumpThatLooksAtTheGuessFirstLandsTheSameWithLessSound() {
+        val made = MADE
+        val sound = sound(made.pcm)
+        val voice = SyncVoice { text -> sentence(text.substring(1, 6).toLong(), 1.0) }
+        val places = listOf(3930.0 to 166.83, 11749.0 to 602.70, 19585.0 to 1039.43, 27409.0 to 1475.52, 35231.0 to 1911.97).map { Known.Place(it.first, it.second) }
+        for (k in listOf(100, 500, 900, 1300)) {
+            val plain = Search(made.sentences, voice, sound, places = places, bar = 0.6, mapBar = null)
+            val guess = Search(made.sentences, voice, sound, places = places, bar = 0.6, mapBar = null)
+            val a = plain.toAudio(k)
+            val b = guess.toAudio(k, guessFirst = true)
+            assertNotNull("sentence $k", a)
+            assertEquals("sentence $k: the same second", a!!.start, b!!.start, 1.0)
+            assertTrue("sentence $k: less sound, ${guess.soundS} against ${plain.soundS}", guess.soundS < plain.soundS)
+        }
+    }
+
+    /**
      * The minute (search_check's THE MINUTE): new pairings with a made clock that only the voice moves, each sentence it
      * reads taking the same made seconds. At 60 the search stops at its next check (before a reading, a piece of decoding
      * or a laying). A voice taking 61 s a sentence: out of time after its first sentence, nothing found, none of the first
@@ -270,7 +392,7 @@ class SyncSearchTest {
      * place's looks finished. Tried again from that with no clock, the two places kept are known from the start and not
      * looked for again: only the other three are, in their order, and it ends with the five places and the band number
      * of the pairing with no clock, keeping nothing. With no place kept, the first place's looks go on from the first not
-     * finished: the wrong book, all but its last look finished (47 of 48: with nothing to aim by, six more at 10% come
+     * finished: the wrong book, all but its last look finished (53 of 54: with nothing to aim by, six more at 10% come
      * first), makes that one (45 minutes each side of the middle, by 0.8) and is refused. The third place (search_check's THE THIRD PLACE, in THE NEXT TRY): the try stopped with two
      * places is told none; the try after it is told once, at the first place it finds, with three places known.
      */
@@ -321,7 +443,7 @@ class SyncSearchTest {
         val wrongTries = ArrayList<Search.Try>()
         val wrong = Search(made.sentences, SyncVoice { text -> sentence(5000 + text.substring(1, 6).toLong(), 1.0) }, sound, bar = 0.6, mapBar = null,
             parallel = parallel, tried = { wrongTries += it })
-        val w = wrong.pair(earlier = Search.Kept(emptyList(), 1.0, 47))
+        val w = wrong.pair(earlier = Search.Kept(emptyList(), 1.0, 53))
         pool.shutdown()
         assertFalse(w.accepted)
         assertFalse("refused, not out of time", w.outOfTime)
@@ -334,9 +456,11 @@ class SyncSearchTest {
      * The short book (search_check's THE SHORT BOOK): the made book's first 600 sentences and the audiobook to where
      * sentence 600 begins, in sections of 285, 145 and 170 sentences. The middle's place and the one at 70% both move to
      * the middle of the second section, one sentence, and the place found there stands for one of the five only: the one
-     * at 70% is looked for as the others are and refused, out of order, at both its tries. Accepted with four places found,
-     * not five. With a voice taking 0.75 made seconds a sentence it ends out of time with two places (at 10% and 30%);
-     * tried again from what it kept, with no clock, it ends with the same four.
+     * at 70% is looked for as the others are, its narrow find on that sentence refused (out of order), and its next step,
+     * 180 s of reading on, finds a place of its own (the review of 20 December, 1.4: an out-of-order find goes on to the
+     * next step). Accepted with five places, each 60 s or more from the others. With a voice taking 0.75 made seconds a
+     * sentence it ends out of time with two places (at 10% and 30%); tried again from what it kept, with no clock, it ends
+     * with the same five.
      */
     @Test fun countsEachPlaceOnce() {
         val made = MADE
@@ -347,10 +471,10 @@ class SyncSearchTest {
         val sections = cut.zipWithNext { a, b -> short.subList(a, b).sumOf { it.length + 1 } }
         val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
         val parallel = libri.core.sync.SyncParallel { count, task -> (0 until count).map { i -> pool.submit { task(i) } }.forEach { it.get() } }
-        val four = listOf(2009.0 to 59.81, 4699.0 to 209.61, 9332.0 to 468.13, 13580.0 to 704.57)
+        val four = listOf(2009.0 to 59.81, 4699.0 to 209.61, 9332.0 to 468.13, 12155.0 to 625.19, 13580.0 to 704.57)
         // Found from 10% outward; tried again, the two kept first.
-        val rows = listOf(0.1 to true, 0.3 to true, 0.5 to true, 0.7 to false, 0.9 to true)
-        val rowsAgain = listOf(0.3 to true, 0.1 to true, 0.5 to true, 0.7 to false, 0.9 to true)
+        val rows = listOf(0.1 to true, 0.3 to true, 0.5 to true, 0.7 to true, 0.9 to true)
+        val rowsAgain = listOf(0.3 to true, 0.1 to true, 0.5 to true, 0.7 to true, 0.9 to true)
 
         val s = Search(short, voice, sound, bar = 0.6, mapBar = null, parallel = parallel)
         assertEquals(15594, s.c.last().toInt())
@@ -359,10 +483,10 @@ class SyncSearchTest {
         val p = s.pair(sections)
         assertEquals("each place found counted once", s.known.a.size, p.found)
         assertTrue(p.accepted)
-        assertEquals(4, p.found)
+        assertEquals(5, p.found)
         assertEquals(1.0, p.alpha, 0.0)
         assertEquals(rows, p.rows)
-        assertEquals("refused at both its tries", 2, p.unordered.size)
+        assertEquals("its narrow find refused, then found on its step aside", 1, p.unordered.size)
         for (u in p.unordered) {
             assertEquals(0.7, u.share, 0.0)
             assertEquals(9332.0, u.ch, 0.0)
@@ -390,7 +514,7 @@ class SyncSearchTest {
         pool.shutdown()
         assertEquals("tried again, each place found counted once", again.known.a.size, n.found)
         assertTrue(n.accepted)
-        assertEquals(4, n.found)
+        assertEquals(5, n.found)
         assertEquals(1.0, n.alpha, 0.0)
         assertEquals(rowsAgain, n.rows)
         assertEquals(four.map { it.first }, again.known.a.map { it.ch })
@@ -1012,7 +1136,8 @@ class SyncSearchTest {
      * A stand-in audiobook read out of order: 80 sentences round the book's 70%, then 80 round its middle, about four
      * minutes in all. The middle is found first, in the sound's second half; the look at 70%, guessed just after it,
      * reaches the sound's first half and finds the place there, before the middle. It is refused at its look among the
-     * other places and again at the last try, and told both times.
+     * other places and again at the last try; within each, a step that finds it out of order goes on to the next step
+     * (the review of 20 December, 1.4), which finds the same place again: told four times, always that place.
      */
     @Test fun refusesAPlaceOutOfOrderAtPairing() {
         val made = MADE
@@ -1030,7 +1155,7 @@ class SyncSearchTest {
         assertEquals("the middle, kept", listOf(c[middle].toDouble()), s.known.a.map { it.ch })
         assertEquals("the middle, where the sound has it", middleAt, s.known.a[0].t, 0.5)
         assertFalse(p.accepted)
-        assertEquals("told at both tries", 2, p.unordered.size)
+        assertEquals("told at each step that finds it, twice a try, at both tries", 4, p.unordered.size)
         for (u in p.unordered) {
             assertEquals(0.7, u.share, 0.0)
             assertEquals(c[late].toDouble(), u.ch, 0.0)
@@ -1060,7 +1185,11 @@ class SyncSearchTest {
         assertNull(p.kept)
         val bands = listOf(1.0, 1.1, 0.9, 1.2, 1.3, 0.8)
         val three = listOf(0.5, 0.3, 0.7)
-        val order = bands.map { Triple(0.1, 180.0, it) } + three.map { Triple(it, 180.0, 1.0) } +
+        // Sideways before wide (item 18): after the first three, those three narrow by the first band number 180 s of
+        // reading on and back, before any look of 15 or 45 minutes (10% and 90% where the other places are, 3.1 of the
+        // review of 20 December).
+        val aside = listOf(0.57, 0.43, 0.37, 0.23, 0.77, 0.63).map { Triple(it, 180.0, 1.0) }
+        val order = bands.map { Triple(0.1, 180.0, it) } + three.map { Triple(it, 180.0, 1.0) } + aside +
             three.flatMap { at -> bands.drop(1).map { Triple(at, 180.0, it) } + bands.map { Triple(at, 900.0, it) } } +
             bands.map { Triple(0.5, 2700.0, it) }
         assertEquals(order, tries.map { Triple(Math.round(it.asked / wrong.c.last() * 100) / 100.0, it.span, it.alpha) })

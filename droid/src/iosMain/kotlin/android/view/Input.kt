@@ -72,6 +72,7 @@ class KeyEvent {
         const val ACTION_DOWN = 0
         const val ACTION_UP = 1
         const val ACTION_MULTIPLE = 2
+        const val FLAG_EDITOR_ACTION = 0x10
         const val FLAG_CANCELED = 0x20
         const val FLAG_LONG_PRESS = 0x80
         const val FLAG_CANCELED_LONG_PRESS = 0x100

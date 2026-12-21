@@ -88,6 +88,13 @@ class Reader(
     /** The place the reader means, which a new layout keeps on the page shown, so resizing there and back does not drift. */
     private var anchor: Place? = null
 
+    /**
+     * What [open] was asked, its saved place, else its fraction (-1: none), until its first [show]: a [respec] that stops the
+     * opening's layout before then goes there, not to the book's start.
+     */
+    private var openingCfi: String? = null
+    private var openingFraction = -1.0
+
     /** The exact place the last locate(Place) went to, for the anchor; null after a locate by fraction or by chapter. */
     private var located: Place? = null
     private val history = ArrayList<Place>()
@@ -98,24 +105,36 @@ class Reader(
     // How many chapters the page index being made has still to hand over.
     private var pending = 0
 
+    // Reading thread: the opening's saved place, whose line scrolled text stands at the top ([open] with land); null after.
+    internal var landing: Place? = null
+
     // The tree of the chapter last parsed without being laid out, so its layout or the next note read there reuses it.
     private var tree: Dom? = null
     private var treeChapter = -1
 
-    /** Opens the book for `spec` at a saved place (`cfi`), else at `fraction` of the way through. */
-    fun open(spec: LayoutSpec, cfi: String?, fraction: Double) {
+    /**
+     * Opens the book for `spec` at a saved place (`cfi`), else at `fraction` of the way through. With `land` (scrolled
+     * text), where the saved place's line begins on the page handed is told with it ([ReaderListener.onLine]), and a quick
+     * page whose line is below its top comes with the page after it, so the text stands at its line from the first frame.
+     */
+    fun open(spec: LayoutSpec, cfi: String?, fraction: Double, land: Boolean = false) {
         val r = request.incrementAndGet()
         reading {
+            openingCfi = cfi
+            openingFraction = fraction
             use(spec)
             val indexed = cfi == null || index!!.complete
-            var shown = indexed && quick(r, fraction)
+            // Known before the quick page, so its line can be handed with it (the chapter's tree is parsed once either way).
             val saved = cfi?.let { placeOf(it) }
+            landing = if (land) saved else null
+            var shown = indexed && quick(r, fraction)
             // From the place's own paragraph only deep in a long chapter, where laying out up to it would take seconds.
-            if (!indexed && saved != null) shown = if (shortBefore(saved)) quickTo(r, saved) else quickAt(r, saved)
+            if (!indexed && saved != null) shown = quickPlace(r, saved)
             located = null
             if (saved != null) locate(saved)
             else if (!shown) locate(fraction)
             show(r)
+            landing = null
             anchored()
             makeIndex()
         }
@@ -133,8 +152,14 @@ class Reader(
         reading {
             val keep = anchor ?: place
             use(spec)
-            if (keep != null) locate(keep) else locate(0.0)
+            if (keep != null) locate(keep)
+            else {
+                // Before the opening showed a page (its layout stopped by this new size): where it was opened.
+                val saved = openingCfi?.let { placeOf(it) }
+                if (saved != null) locate(saved) else locate(maxOf(0.0, openingFraction))
+            }
             show(r)
+            if (keep == null) anchored()
             makeIndex()
         }
     }
@@ -145,7 +170,7 @@ class Reader(
     /** Turns back. False at the book's start. */
     fun previous(): Boolean = step(-1)
 
-    fun goToCfi(cfi: String) = jump { r -> placeOf(cfi)?.let { quickTo(r, it); locate(it) } }
+    fun goToCfi(cfi: String) = jump { r -> placeOf(cfi)?.let { quickPlace(r, it); locate(it) } }
 
     /** Jumps to a chapter, at the element whose id is `fragment` when it has one, else at its first page. */
     fun goToChapter(chapter: Int, fragment: String?) = jump { r -> moveTo(chapter, fragment, r) }
@@ -172,14 +197,22 @@ class Reader(
         }
     }
 
-    fun goToFraction(fraction: Double) = jump { locate(fraction) }
+    fun goToFraction(fraction: Double) = jump { r ->
+        // With the whole book's index there, the page is handed over from its own paragraph before its chapter is laid out.
+        if (index?.complete == true) quick(r, fraction)
+        locate(fraction)
+    }
 
     /** Jumps to a page of the whole book; false while the index is not complete. */
     fun goToPage(bookPage: Int): Boolean {
         if (!indexDone) return false
-        jump {
+        jump { r ->
             val at = index!!.locate(bookPage)
-            if (at >= 0) { chapter = (at shr 32).toInt(); page = at.toInt() }
+            if (at >= 0) {
+                chapter = (at shr 32).toInt()
+                page = at.toInt()
+                quickPage(r, chapter, page)
+            }
         }
         return true
     }
@@ -196,6 +229,22 @@ class Reader(
 
     /** The word under (x, y) on page `on`, the page under the finger, selected; null when no word is within a few px. */
     fun selectWord(on: Page, x: Float, y: Float, done: (Selection?) -> Unit) = ask(done, null) { wordUnder(on, x, y) }
+
+    /**
+     * Scrolled text's place: where the first line still seen `y` px down page `on` begins (a line counts once its foot is
+     * past `y`); null when the page is not laid out as shown.
+     */
+    fun placeFrom(on: Page, y: Float, done: (Place?) -> Unit) = ask(done, null) {
+        laidOut(on)?.let { l -> HitTest.placeFrom(l, on.chapter, on.index, y) }
+    }
+
+    /** How far down page `on` the line holding `place` begins, in its px; null when it is not on the page. */
+    fun lineTop(on: Page, place: Place, done: (Float?) -> Unit) = ask(done, null) {
+        if (place.chapter != on.chapter) null else laidOut(on)?.let { l -> HitTest.rowTopOn(l, on.index, place) }
+    }
+
+    /** The place a CFI names in this book; null when it names none. */
+    fun placeOfCfi(cfi: String, done: (Place?) -> Unit) = ask(done, null) { placeOf(cfi) }
 
     /** The words from `anchor` (the end that stays) to the char edge nearest (x, y) on page `on`; null when none lie between. */
     fun selectBetween(on: Page, anchor: Place, x: Float, y: Float, done: (Selection?) -> Unit) = ask(done, null) { between(on, anchor, x, y) }
@@ -257,7 +306,7 @@ class Reader(
     }
 
     /** Shows the page a place is on, the place left kept for [back]. */
-    fun goTo(place: Place) = jump { r -> quickTo(r, place); locate(place) }
+    fun goTo(place: Place) = jump { r -> quickPlace(r, place); locate(place) }
 
     /** Steps back to where the reader was before the last jump. False when there is nowhere to go back to. */
     fun back(): Boolean {
@@ -265,7 +314,7 @@ class Reader(
         val r = request.incrementAndGet()
         reading {
             located = null
-            if (history.isNotEmpty()) locate(history.removeAt(history.size - 1))
+            if (history.isNotEmpty()) history.removeAt(history.size - 1).let { quickPlace(r, it); locate(it) }
             canGoBack = history.isNotEmpty()
             show(r)
             anchored()
@@ -366,20 +415,13 @@ class Reader(
         return Cfi.toPlace(path, chapter, dom)
     }
 
-    private fun elementWithId(dom: Dom, id: String): Int {
-        val number = dom.names.find(id)
-        if (number < 0) return -1
-        for (node in 1 until dom.size) if (dom.isElement(node) && dom.idOf[node] == number) return node
-        return -1
-    }
-
     /** Moves to a chapter, at the element whose id is `fragment` when it has one; the page is handed over under `r` first ([quickTo]). */
     private fun moveTo(chapter: Int, fragment: String?, r: Int) {
         var c = chapter.coerceIn(0, book.chapterCount - 1)
         var node = -1
         if (fragment != null && c !in unreadable) {
             val dom = treeOrNull(c)
-            if (dom != null) node = elementWithId(dom, fragment)
+            if (dom != null) node = dom.elementWithId(fragment)
             if (dom != null && node > 0) {
                 // The anchor's first words or picture: an empty anchor may stand at the foot of the page before.
                 val words = firstShownFrom(dom, node)
@@ -484,7 +526,7 @@ class Reader(
         val fragment = target.fragment ?: return null
         if (target.chapter < 0) return null
         val tree = treeOf(target.chapter)
-        val anchor = elementWithId(tree, fragment)
+        val anchor = tree.elementWithId(fragment)
         if (anchor <= 0) return null
         val note = Footnotes.noteOf(tree, anchor)
         if (note <= 0) return null
@@ -706,7 +748,7 @@ class Reader(
         // An entry begins on the page its first words are on, not one that starts inside its text.
         val opens = entry >= 0 && entryStart >= 0 && (if (entryStart == 0) page == 0 else startsOn(entryStart, first))
         val tops = rowTopsOf(l, layoutPage)
-        val endsEntry = layoutPage + 1 < l.pageCount && entryBetween(chapter, entryLast, firstNodeOn(l, layoutPage + 1))
+        val endsEntry = layoutPage + 1 < l.pageCount && nextEntryBetween(chapter, entry, entryLast, firstNodeOn(l, layoutPage + 1))
         // A file no contents entry starts in goes by its own heading, not by the entry of a file before it.
         val heading = if (entry >= 0 && entryStart < 0 && dom != null && (entryStarts[chapter]?.size ?: 0) == 0)
             headings.getOrPut(chapter) { headingIn(dom) } else ""
@@ -742,6 +784,8 @@ class Reader(
         }
         page = page.coerceIn(0, maxOf(0, l.pageCount - 1))
         place = if (l.pageCount > 0) HitTest.firstPlace(l, chapter, page) else Place(chapter, 0, 0)
+        openingCfi = null
+        openingFraction = -1.0
         if (r != request.get()) return
         val current = build(l, chapter, page)
         // A neighbor across a chapter's end costs a layout, so the page is handed over first and that neighbor follows.
@@ -749,19 +793,22 @@ class Reader(
         val after = if (page + 1 < l.pageCount) build(l, chapter, page + 1) else null
         val waitBefore = before == null && linearBeyond(chapter, -1)
         val waitAfter = after == null && linearBeyond(chapter, 1)
-        hand(r, before, current, after, before != null || waitBefore, after != null || waitAfter)
+        val line = landingTop(l, chapter, page)
+        hand(r, before, current, after, before != null || waitBefore, after != null || waitAfter, line)
         if (!waitBefore && !waitAfter) return
         val b = before ?: build(neighbor(chapter, page, -1))
         val a = after ?: build(neighbor(chapter, page, 1))
-        hand(r, b, current, a, b != null, a != null)
+        hand(r, b, current, a, b != null, a != null, line)
     }
 
-    internal fun hand(r: Int, previous: Page?, current: Page, next: Page?, morePrevious: Boolean, moreNext: Boolean) {
+    /** Hands pages over on the main thread; with a `line` above 0, the opening's saved line begins that far down `current`. */
+    internal fun hand(r: Int, previous: Page?, current: Page, next: Page?, morePrevious: Boolean, moreNext: Boolean, line: Float = -1f) {
         work.main {
             if (r != request.get() || closed) return@main
             hasPrevious = morePrevious
             hasNext = moreNext
             listener.onPages(previous, current, next)
+            if (line > 0f) listener.onLine(current, line)
         }
     }
 

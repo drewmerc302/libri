@@ -56,16 +56,16 @@ class ViewSheet(private val screen: PagedScreen) : Sheet() {
             tracks[id] = track
             return column(context, g.name, track)
         }
-        panel.body.addView(row(context, group(NavGroup.FIT), group(NavGroup.PAGES)), wide(context))
-        panel.body.addView(group(NavGroup.MOVE), wide(context))
+        panel.body.addView(row(context, group(NavGroup.FIT), group(NavGroup.PAGES)), wide())
+        panel.body.addView(group(NavGroup.MOVE), wide())
         val direction = group(NavGroup.DIRECTION)
         if (screen.isPdf) {
             val pdf = Segments(context, listOf(Strings.Paged.LIGHT_PAGES, Strings.Paged.DARK_PAGES))
             pdf.selected = if (screen.pdfDark()) 1 else 0
             pdf.onPick { i -> screen.pdfDark(i == 1) }
-            panel.body.addView(row(context, direction, column(context, Strings.Paged.PDF_PAGES, pdf)), wide(context))
+            panel.body.addView(row(context, direction, column(context, Strings.Paged.PDF_PAGES, pdf)), wide())
         } else {
-            panel.body.addView(row(context, direction, null), wide(context))
+            panel.body.addView(row(context, direction, null), wide())
         }
         paint()
         return panel
@@ -97,7 +97,7 @@ class ViewSheet(private val screen: PagedScreen) : Sheet() {
         else -> n.direction
     }
 
-    private fun wide(context: Context) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    private fun wide() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 }
 
 /** The sun's sheet for a PDF or a comic, as a book's Light sheet: brightness, then the night light. */

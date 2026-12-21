@@ -3,13 +3,9 @@ package libri.core
 import libri.core.port.Calendar
 import libri.core.port.TimeZone
 import libri.core.stats.DayStats
-import libri.core.stats.FinishedItem
-import libri.core.stats.FinishedKind
 import libri.core.stats.FinishedPeriod
 import libri.core.stats.Span
-import libri.core.stats.StatsRange
 import libri.core.stats.StatsData
-import libri.core.stats.byMonth
 import libri.core.stats.dayKey
 import libri.core.stats.dayOf
 import libri.core.stats.monthsOf
@@ -21,13 +17,13 @@ import libri.core.stats.periodShort
 import libri.core.stats.periodTitle
 import libri.core.stats.previousName
 import libri.core.stats.rangeOf
-import libri.core.stats.rangeStats
 import libri.core.stats.spanBars
 import libri.core.stats.spanKeys
 import libri.core.stats.spanRange
 import libri.core.stats.spanTitle
 import libri.core.stats.spanTotals
 import libri.core.stats.streaks
+import libri.core.stats.weekStats
 import libri.core.stats.weekLabel
 import libri.core.stats.weeksOf
 import libri.core.stats.yearsFrom
@@ -173,14 +169,6 @@ class DatesTest {
                     p.eq("$z phrase $kind $offset", periodPhrase(r, now, zone))
                 }
             }
-            fun item(id: String, on: Long) = FinishedItem("book:$id", FinishedKind.BOOK, id, id, "", "", on, 0.0, "", false)
-            val items = listOf(
-                item("a", dayOf(utc(2026, 3, 9, 12), zone)),
-                item("b", dayOf(utc(2026, 3, 8, 12), zone)),
-                item("c", dayOf(utc(2026, 2, 28, 12), zone)),
-                item("d", dayOf(utc(2025, 12, 31, 12), zone)),
-            )
-            p.eq("$z byMonth", byMonth(items, zone).joinToString(" | ") { g -> g.month + ":" + g.items.joinToString(",") { it.id } })
         }
         p.done()
     }
@@ -216,25 +204,27 @@ class DatesTest {
             }
             val week = spanRange(Span.WEEK, 0, today, data, zone)
             val t = spanTotals(data, week, today, null, zone)
-            p.eq("$z week totals", "${t.ms} ${t.read} ${t.listen} ${t.pages} ${t.days} ${t.activeDays} ${t.bestRun} ${t.longest}")
+            p.eq("$z week totals", "${t.ms} ${t.read} ${t.listen} ${t.pages} ${t.days} ${t.activeDays} ${t.longest}")
             p.eq("$z week days by weekday", t.week.joinToString("|") { it.joinToString(",") })
             p.eq("$z week bars", spanBars(data, week, today, null, zone).joinToString(" ") { it.toString() })
             val all = spanRange(Span.ALL, 0, today, data, zone)
             p.eq("$z all-time keys", spanKeys(all, today, zone).size)
             p.eq("$z streaks", streaks(data, today, null, zone).toString())
             val month = spanRange(Span.MONTH, 0, today, data, zone)
-            p.eq("$z month totals", spanTotals(data, month, today, null, zone).let { "${it.ms} ${it.days} ${it.activeDays} ${it.bestRun}" })
+            p.eq("$z month totals", spanTotals(data, month, today, null, zone).let { "${it.ms} ${it.days} ${it.activeDays}" })
         }
         p.done()
     }
 
-    @Test fun rangeStatsAndStatsDays() {
+    /** The Stats page's week, Monday to Sunday: inside one month, and reaching back into the month before. */
+    @Test fun weekStatsAcrossAMonthAndAClockChange() {
         val p = Pins(DATES_EXPECTED)
-        val today = utc(2026, 3, 10, 15)
         for (zone in listOf(UTC, NEW_YORK)) {
             val z = if (zone === UTC) "UTC" else "NY"
-            for (range in listOf(StatsRange.LAST_7, StatsRange.WEEK, StatsRange.MONTH, StatsRange.YEAR)) {
-                p.eq("$z rangeStats $range", rangeStats(data, range, today, null, zone).let { r -> "${r.read} ${r.listen} ${r.pages} ${r.days} ${r.activeDays} ${r.average} ${r.previousAverage} ${r.pagesPerHour} ${r.points.joinToString(",") { "${iso(it.date)}:${it.read}:${it.current}:${it.future}" }}" })
+            for ((name, today) in listOf("tue" to utc(2026, 3, 10, 15), "sun" to utc(2026, 3, 1, 15))) {
+                p.eq("$z weekStats $name", weekStats(data, today, zone).let { w ->
+                    "${w.read} ${w.listen} " + w.points.joinToString(",") { "${iso(it.date)}:${it.read}:${it.listen}:${it.current}:${it.future}" }
+                })
             }
         }
         p.done()

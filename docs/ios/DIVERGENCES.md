@@ -17,7 +17,7 @@ ordinary book reaches them.
 | `@media not not ...` | css/CssParser.kt mediaApplies | recursion per `not` | a loop, same answers | A native crash at 100k `not`s |
 | PDF limits 64 | `PDF_NESTING` | literal 64s | one named constant, same value | No change |
 | Chapter tree depth | `NESTING` | 256 | 256 (unchanged on purpose) | |
-| `\p{N}` in regexes | core Sort, Library, Audiobooks, MadeCover, Pairing | `\p{N}` | `\p{Nd}\p{Nl}\p{No}` | Kotlin/Native regex lacks `\p{N}`; identical on the JVM |
+| `\p{N}` in regexes | core Sort, Library, Audiobooks, MadeCover, Pairing, reader/EinkMakers | `\p{N}` | `\p{Nd}\p{Nl}\p{No}` | Kotlin/Native regex lacks `\p{N}`; identical on the JVM |
 | `@Synchronized` | core MemoryStorage, PairingAnswer; engine PdfScans, MobiBook, EpubBook | annotation | `synchronized(this) {}` | Not enforced on Native; identical on the JVM |
 | core `Object` (wait/notify) | core port Concurrency.kt | ReentrantLock + Condition | the real Java monitor on the JVM | One monitor mechanism shared with the engine |
 | core buffer factories | core Library, FolderBackup, FolderPath, audio Text, Audiobooks, KeptSound | `ByteBuffer.allocate` / `wrap`, `ByteOrder.LITTLE_ENDIAN` | `ByteBuffers.allocate` / `wrap`, `ByteOrders.LITTLE_ENDIAN` | ByteBuffer, ByteOrder, ShortBuffer, FileChannel and OutputStream are port types that are the JDK's own classes on the JVM (type aliases), so the Android app hands core its channels and streams as before. A class shared with iOS cannot declare Java's statics, so core makes buffers and names byte orders through these two objects; on the JVM they call the JDK's statics |
@@ -44,6 +44,8 @@ ordinary book reaches them.
 |---|---|---|---|
 | ImageDecoder | hardware or software decode; size from the header alone | full decode, then scale to the target size; ALLOCATOR_HARDWARE gives an ordinary bitmap | skiko decodes whole images |
 | BitmapRegionDecoder | decodes only the region | decodes once, draws the region with the sample; EXIF orientation not applied to regions | memory is higher for a very large picture |
+| Startup and frame timings (Settings, Report a problem) | Process.getStartRequestedUptimeMillis from the launcher; FrameMetrics from the render thread and GPU | the kernel's process start time on the uptime clock; a frame is droid's one draw pass, timed in ViewRootImpl.draw, deadline from the display's refresh rate | iOS has no launcher request time or per-stage frame timings to read |
+| android.os.Trace sections | Perfetto / systrace sections | no-ops | iOS has no system trace for them to go to |
 | PdfRenderer | PdfRenderer | CoreGraphics page render over the destination | text rendering is Apple's |
 | TextRunShaper, Canvas.drawGlyphs | HarfBuzz on the system fonts | skia Shaper on droid's font fallback; glyphs drawn through TextBlob | same engine family, different font fallback |
 | DisplayCutout | device cutout | null (the host does not report one) | safe-area insets already cover it |

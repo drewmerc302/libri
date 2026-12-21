@@ -166,3 +166,15 @@ internal actual fun singleThreadExecutor(factory: ThreadFactory): ExecutorServic
         override fun awaitTermination(timeout: Long, unit: TimeUnit): Boolean = service.awaitTermination(timeout * unit.millis, java.util.concurrent.TimeUnit.MILLISECONDS)
     }
 }
+
+actual fun wordSegments(text: String, each: (start: Int, end: Int) -> Unit) {
+    val breaks = java.text.BreakIterator.getWordInstance()
+    breaks.setText(text)
+    var start = breaks.first()
+    var end = breaks.next()
+    while (end != java.text.BreakIterator.DONE) {
+        each(start, end)
+        start = end
+        end = breaks.next()
+    }
+}

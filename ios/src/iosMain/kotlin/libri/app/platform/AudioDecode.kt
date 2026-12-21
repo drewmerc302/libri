@@ -86,6 +86,12 @@ class AudioDecode(private val context: Context) {
     }
 
     companion object {
+        /**
+         * Whether a stretch is decoded a piece to a decoder of its own (Android 15 and up), not by one pass of pooled
+         * decoders: on iOS it is, each piece by an AVAssetReader of its own. For Report a problem.
+         */
+        val ownWay: Boolean get() = true
+
         /** The samples a second it makes. */
         const val OUT_RATE = PcmDecoder.OUT_RATE
     }

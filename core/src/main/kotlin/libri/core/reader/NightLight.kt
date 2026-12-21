@@ -4,6 +4,9 @@ import libri.core.util.Record
 import libri.core.port.*
 import libri.engine.port.*
 
+/** The night light's strength (0 to 100) the first time it is turned on. */
+const val FIRST_WARMTH = 40
+
 /** The night light's settings: one set for light themes, one for dark; the colors on screen pick the set in use. */
 data class NightLight(
     val on: Boolean,
@@ -29,6 +32,12 @@ fun withNightLight(lights: NightLights, dark: Boolean, on: Boolean? = null, leve
 }
 
 fun nightLightLevel(light: NightLight): Int = if (light.on) light.level else 0
+
+/** Whether the night light warms a dark page, or a light one: what the light key's icon says. */
+fun nightLightShows(lights: NightLights, dark: Boolean): Boolean = nightLightLevel(nightLightOf(lights, dark)) > 0
+
+/** [nightLightShows] for the page these settings put on: asked of them alone, never of colors still to be repainted. */
+fun nightLightOnPage(s: AppSettings): Boolean = nightLightShows(s.nightLights, themeOf(s).dark)
 
 private fun parseLevel(value: Any?): Int {
     val n = (value as? Number)?.toDouble() ?: return 0

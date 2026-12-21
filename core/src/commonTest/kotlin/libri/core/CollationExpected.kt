@@ -12,7 +12,6 @@ val COLLATION_EXPECTED: Map<String, String> = mapOf(
     "shelf title" to "#hashtag | Æon | ångström | Äpfel | apple | Apple | book 1 | Book 2 | Book 02 | Book 10 | Book 100 | éclair | Eclair | eclair | Écrit | Ostrich | Ștefan | Stefan | zebra | Zebra | Zoë | Zoe | 2 Things | 10 Things",
     "shelf recent" to "Zoe | Zoë | Stefan | Ștefan | 2 Things | 10 Things | book 1 | Book 02 | Book 10 | Æon | Écrit | eclair | éclair | Äpfel | apple | Zebra | ångström | #hashtag | Book 100 | Book 2 | Ostrich | Eclair | Apple | zebra",
     "shelf added" to "Zoe | Zoë | ångström | Stefan | Ștefan | #hashtag | 2 Things | 10 Things | Book 100 | book 1 | Book 02 | Book 2 | Book 10 | Æon | Ostrich | Écrit | eclair | Eclair | éclair | Äpfel | Apple | apple | Zebra | zebra",
-    "shelf unread" to "ångström | #hashtag | Book 100 | Book 2 | Ostrich | Eclair | Apple | zebra | Zoe | Zoë | Stefan | Ștefan | 2 Things | 10 Things | book 1 | Book 02 | Book 10 | Æon | Écrit | eclair | éclair | Äpfel | apple | Zebra",
     "shelf author" to "ÅSA Larsson | Asa Larsson | Bronte, Anne | Brontë, Emily | Delacroix | de la Cruz | Émile Zola | Emile Zola | O'Brien | OBrien | Ōe Kenzaburō | Oe Kenzaburo | ",
     "shelf progress then title" to "apple | éclair | Äpfel | eclair | Zebra | Apple | Eclair | zebra",
     "indexLetter" to "A E S O A S I L D T # X L # # # A Z",

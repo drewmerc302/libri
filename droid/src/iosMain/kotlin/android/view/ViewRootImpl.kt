@@ -202,10 +202,15 @@ class ViewRootImpl internal constructor(val context: Context, val decorView: Vie
 
     /** Draws the tree into `canvas` (the host's), after the layout it is owed. */
     fun draw(canvas: android.graphics.Canvas) {
+        val start = android.os.SystemClock.uptimeNanos()
         layoutIfNeeded()
         decorView.computeScroll()
         decorView.drawRoot(canvas)
+        (decorView as? DecorView)?.frameDrawn(start, android.os.SystemClock.uptimeNanos(), !drewOnce)
+        drewOnce = true
     }
+
+    private var drewOnce = false
 
     private fun updateKeepAwake() {
         val on = keepAwake.isNotEmpty() && attached

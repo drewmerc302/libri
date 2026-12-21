@@ -8,7 +8,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.WindowInsets
 import android.view.WindowInsetsController
-import libri.core.platform.Insets
 import libri.core.platform.SystemControls
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryAmbient
@@ -187,14 +186,6 @@ class AndroidSystem(private val activity: () -> Activity?) : SystemControls {
                 UIScreen.mainScreen.brightness = wanted.coerceIn(0.01f, 1f).toDouble()
             }
         }
-    }
-
-    /** The room the system bars and the cutout take now, in px, as droid's window insets give it (a hidden bar takes none). */
-    override fun insets(): Insets {
-        val now = activity()?.window?.decorView?.rootWindowInsets ?: return Insets(0, 0, 0, 0, 0)
-        val bars = now.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-        val cutout = now.getInsets(WindowInsets.Type.displayCutout())
-        return Insets(top = bars.top, bottom = bars.bottom, left = bars.left, right = bars.right, cutoutTop = cutout.top)
     }
 
     /** A link opened in Safari or the mail app (http, https, mailto only). False for any other scheme or an address that is no URL. */

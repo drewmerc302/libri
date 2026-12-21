@@ -326,6 +326,29 @@ open class Window internal constructor(val context: Context) {
     fun decorFitsSystemWindows(): Boolean = fits
 
     fun setCallback(cb: Callback?) { callbackValue = cb }
+
+    /** Told each frame's times (FrameMetrics) on its handler's thread, with the frames dropped since its last call. */
+    fun interface OnFrameMetricsAvailableListener {
+        fun onFrameMetricsAvailable(window: Window, frameMetrics: FrameMetrics, dropCountSinceLastInvocation: Int)
+    }
+
+    private val frameListeners = ArrayList<Pair<OnFrameMetricsAvailableListener, android.os.Handler>>()
+
+    fun addOnFrameMetricsAvailableListener(listener: OnFrameMetricsAvailableListener, handler: android.os.Handler) {
+        synchronized(frameListeners) { frameListeners += listener to handler }
+    }
+
+    fun removeOnFrameMetricsAvailableListener(listener: OnFrameMetricsAvailableListener) {
+        synchronized(frameListeners) { frameListeners.removeAll { it.first === listener } }
+    }
+
+    /** A frame drawn from `start` to `end` (uptime clock, ns); `first` for the window's first. Main thread. */
+    internal fun frameDrawn(start: Long, end: Long, first: Boolean) {
+        val listeners = synchronized(frameListeners) { if (frameListeners.isEmpty()) return; frameListeners.toList() }
+        val hz = Display.main.refreshRate.takeIf { it > 0f } ?: 60f
+        val metrics = FrameMetrics(start, end - start, (1_000_000_000L / hz).toLong(), first)
+        for ((l, h) in listeners) h.post { l.onFrameMetricsAvailable(this, metrics, 0) }
+    }
     fun getCallback(): Callback? = callbackValue
 
     open fun setContentView(view: View) { setContentView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
@@ -343,6 +366,8 @@ open class Window internal constructor(val context: Context) {
 
 /** The window's top view: a frame for the content, padded by the system bars when the window asks to fit them. */
 internal class DecorView(context: Context, private val window: Window) : FrameLayout(context) {
+    internal fun frameDrawn(start: Long, end: Long, first: Boolean) = window.frameDrawn(start, end, first)
+
     private var content: View? = null
     private var fit = true
     private var lastInsets: WindowInsets = WindowInsets.CONSUMED

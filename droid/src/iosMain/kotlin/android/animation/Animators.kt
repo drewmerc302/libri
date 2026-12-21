@@ -353,6 +353,8 @@ open class ValueAnimator : Animator() {
 
         private var enabled = true
         fun areAnimatorsEnabled(): Boolean = enabled
+        /** Android's animator duration scale (a developer setting); none on iOS, so 1. */
+        fun getDurationScale(): Float = 1f
         /** Test hook; Android has this switch in the system settings. */
         fun setAnimatorsEnabled(on: Boolean) { enabled = on }
 

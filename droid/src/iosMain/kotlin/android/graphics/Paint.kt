@@ -363,6 +363,25 @@ open class Paint() {
     }
 
     /** The ink's bounds relative to the origin and baseline, rounded outwards (Android's). */
+    /** The outline of `text`'s chars `start until end` as drawn at (x, y): the glyphs' paths, from the fonts that draw them. */
+    fun getTextPath(text: String, start: Int, end: Int, x: Float, y: Float, path: Path) {
+        path.reset()
+        if (start >= end) return
+        val line = line(text.substring(start, end))
+        val w = line.width
+        val x0 = when (textAlign) { Align.LEFT -> x; Align.CENTER -> x - w / 2f; Align.RIGHT -> x - w }
+        val g = line.glyphs
+        val ownSk = (typefaceValue ?: Typeface.DEFAULT).sk
+        for (i in 0 until g.glyphCount()) {
+            val font = g.getFont(i)
+            val face = if (font.sk === ownSk || font.sk.uniqueId == ownSk.uniqueId) skFont().typeface!! else font.sk
+            val outline = skFontWith(face).getPath(g.getGlyphId(i).toShort()) ?: continue
+            path.sk.addPath(outline, x0 + line.xs[i], y + g.getGlyphY(i), false)
+        }
+    }
+    fun getTextPath(text: CharArray, index: Int, count: Int, x: Float, y: Float, path: Path) =
+        getTextPath(text.concatToString(), index, index + count, x, y, path)
+
     fun getTextBounds(text: String, start: Int, end: Int, bounds: Rect) {
         val s = text.substring(start, end)
         if (s.isEmpty()) { bounds.set(0, 0, 0, 0); return }

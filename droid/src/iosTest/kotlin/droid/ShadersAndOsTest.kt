@@ -22,9 +22,18 @@ import platform.CoreFoundation.kCFRunLoopDefaultMode
 import platform.Foundation.NSThread
 
 class ShadersAndOsTest {
-    /** The triple-quoted programs of a source file, in order. */
-    private fun programs(file: String): List<String> =
-        Regex("\"\"\"(.*?)\"\"\"", RegexOption.DOT_MATCHES_ALL).findAll(Repo.text("${Repo.appSources}/$file")).map { it.groupValues[1] }.toList()
+    /**
+     * The triple-quoted programs of a source file, in order, with each `$NAME` (or `${NAME}`) filled in from the file's
+     * `const val NAME = "..."`, as Kotlin's string templates fill them.
+     */
+    private fun programs(file: String): List<String> {
+        val text = Repo.text("${Repo.appSources}/$file")
+        val consts = Regex("const val (\\w+) = \"([^\"]*)\"").findAll(text).associate { it.groupValues[1] to it.groupValues[2] }
+        val template = Regex("\\$(?:\\{(\\w+)\\}|(\\w+))")
+        return Regex("\"\"\"(.*?)\"\"\"", RegexOption.DOT_MATCHES_ALL).findAll(text).map { m ->
+            template.replace(m.groupValues[1]) { t -> consts[t.groupValues[1].ifEmpty { t.groupValues[2] }] ?: t.value }
+        }.toList()
+    }
 
     private val ink by lazy { programs("ink/Shaders.kt").let { it[0] + it[1] } }
     private val lab by lazy { programs("ink/Shaders.kt").let { it[0] + it[2] } }

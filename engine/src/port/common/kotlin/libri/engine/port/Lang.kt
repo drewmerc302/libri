@@ -129,6 +129,22 @@ class AccessOrderMap<K, V> : AbstractMutableMap<K, V>() {
     override fun clear() = m.clear()
 }
 
+/** java.util.Arrays.binarySearch on a sorted IntArray: the key's index, else -(where it would go) - 1. */
+fun IntArray.binarySearch(key: Int): Int {
+    var lo = 0
+    var hi = size - 1
+    while (lo <= hi) {
+        val mid = (lo + hi) ushr 1
+        val v = this[mid]
+        when {
+            v < key -> lo = mid + 1
+            v > key -> hi = mid - 1
+            else -> return mid
+        }
+    }
+    return -(lo + 1)
+}
+
 fun String(chars: CharArray): String = chars.concatToString()
 fun String(chars: CharArray, offset: Int, length: Int): String = chars.concatToString(offset, offset + length)
 

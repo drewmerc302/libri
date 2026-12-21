@@ -18,36 +18,57 @@ import libri.engine.xml.Dom
 internal fun Reader.quick(r: Int, fraction: Double): Boolean {
     val idx = index!!
     if (!idx.complete) return fraction <= 0.0 && quickTo(r, Place(progress.chapterAt(0.0), 0, 0))
-    val s = spec!!
-    val l = scratch
     val c = progress.chapterAt(fraction)
     val n = idx.pagesIn(c)
-    if (n <= 0) return false
-    val p = Math.round(progress.within(fraction, c) * n).toInt().coerceIn(0, n - 1)
+    return n > 0 && quickPage(r, c, Math.round(progress.within(fraction, c) * n).toInt().coerceIn(0, n - 1))
+}
+
+/**
+ * Page `p` of chapter `c`, a chapter not laid out yet, handed over from the paragraph the complete index says it starts
+ * in. False when it cannot be made; nothing has been shown then.
+ */
+internal fun Reader.quickPage(r: Int, c: Int, p: Int): Boolean {
+    if (r != request.get() || layouts[c] != null || c in unreadable) return false
+    val idx = index!!
+    val n = idx.pagesIn(c)
+    if (p !in 0 until n) return false
+    val s = spec!!
+    val l = scratch
     val paragraph = idx.paragraphOf(c, p)
     val skip = idx.rowsBefore(c, p)
-    // The rows before the page (a guessed height) plus a page and a half; when short, once more three times as far.
-    var reach = s.height * 1.5f + skip * s.fontSize * 1.6f
+    // The rows before the page (a guessed height) plus a page and a half; when short, once more three times as far. A line
+    // to land on in this chapter may need the page after too: a page further.
+    var reach = s.height * (if (landing?.chapter == c) 2.5f else 1.5f) + skip * s.fontSize * 1.6f
     var first = -1
     var end = -1
     for (attempt in 0 until 2) {
-        live!!.layout(c, s, l, paragraph, reach, tree = treeOf(c))
+        if (!laysOut(c) { live!!.layout(c, s, l, paragraph, reach, tree = it) }) return false
         first = rowOfParagraph(l, paragraph, skip)
         end = if (p + 1 < n) rowOfParagraph(l, idx.paragraphOf(c, p + 1), idx.rowsBefore(c, p + 1)) else if (l.complete) l.rowCount else -1
         if ((first >= 0 && end > first) || l.complete) break
         reach *= 3f
     }
     if (first < 0 || first >= l.rowCount || end <= first) return false
-    l.pageRow = l.pageRow.grown(2)
+    l.pageRow = l.pageRow.grown(3)
     l.pageRow[0] = first
     l.pageRow[1] = end
     l.pageCount = 1
+    // Scrolled text standing at a line below the page's top shows the next page's lines too: handed with it when laid out.
+    val line = landingTop(l, c, 0)
+    if (line > 0f && p + 1 < n) {
+        val next = if (p + 2 < n) rowOfParagraph(l, idx.paragraphOf(c, p + 2), idx.rowsBefore(c, p + 2)) else if (l.complete) l.rowCount else -1
+        if (next > end) { l.pageRow[2] = next; l.pageCount = 2 }
+    }
     val current = build(l, c, p, 0)
-    hand(r, null, current, null, p > 0 || linearBeyond(c, -1), true)
+    val after = if (l.pageCount == 2) build(l, c, p + 1, 1) else null
+    hand(r, null, current, after, p > 0 || linearBeyond(c, -1), true, line)
     chapter = c
     page = p
     return true
 }
+
+/** The quick page of place `at`: from its chapter's start when the text before it is short ([quickTo]), else from its own paragraph ([quickAt]). */
+internal fun Reader.quickPlace(r: Int, at: Place): Boolean = if (shortBefore(at)) quickTo(r, at) else quickAt(r, at)
 
 /** Whether the text of `at`'s chapter before `at` is short enough to lay out at an opening ([QUICK_EXACT_CHARS]). */
 internal fun Reader.shortBefore(at: Place): Boolean {
@@ -87,7 +108,7 @@ internal fun Reader.quickAt(r: Int, at: Place): Boolean {
     val p = if (opening) 0 else guessPage(l, c)
     val current = build(l, c, p, 0, alone = !opening)
     val after = if (l.pageCount >= 3 || (l.complete && l.pageCount >= 2)) build(l, c, p + 1, 1, alone = !opening) else null
-    hand(r, null, current, after, p > 0 || linearBeyond(c, -1), l.pageCount > 1 || !l.complete || linearBeyond(c, 1))
+    hand(r, null, current, after, p > 0 || linearBeyond(c, -1), l.pageCount > 1 || !l.complete || linearBeyond(c, 1), landingTop(l, c, 0))
     chapter = c
     page = p
     adopt(c)
@@ -119,11 +140,18 @@ internal fun Reader.quickTo(r: Int, at: Place): Boolean {
     val current = build(l, c, p)
     val before = if (p > 0) build(l, c, p - 1) else null
     val after = if (p + 2 < l.pageCount || (l.complete && p + 1 < l.pageCount)) build(l, c, p + 1) else null
-    hand(r, before, current, after, p > 0 || linearBeyond(c, -1), p + 1 < l.pageCount || !l.complete || linearBeyond(c, 1))
+    hand(r, before, current, after, p > 0 || linearBeyond(c, -1), p + 1 < l.pageCount || !l.complete || linearBeyond(c, 1), landingTop(l, c, p))
     chapter = c
     page = p
     adopt(c)
     return true
+}
+
+/** How far down page `k` of `l` (chapter `c`) the opening's line to land on begins, in px; -1 when none is wanted or it is not there. */
+internal fun Reader.landingTop(l: ChapterLayout, c: Int, k: Int): Float {
+    val at = landing ?: return -1f
+    if (at.chapter != c || k !in 0 until l.pageCount) return -1f
+    return HitTest.rowTopOn(l, k, at) ?: -1f
 }
 
 /** Lays out part of chapter `c` for a quick page, `layout` given its tree; false when the chapter is damaged. */

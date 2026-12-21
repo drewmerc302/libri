@@ -2,11 +2,10 @@ package libri.app.screens.sync
 
 import android.content.Context
 import android.os.SystemClock
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import java.util.Locale
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.exp
 import libri.app.audio.SyncJump
 import libri.app.kit.Confirm
@@ -28,6 +27,8 @@ import libri.core.model.BookRecord
 import libri.core.platform.SavedPosition
 import libri.core.sync.Pairing
 import libri.engine.place.Place
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Reading and listening at one place, as the screens use it. "From here" takes your place to the other side and opens
@@ -146,7 +147,12 @@ internal object ReadAndListen {
                 if (cancelled.get() || host.isDestroyed) return@main
                 sheet.finish()
                 when (outcome) {
-                    is SyncJump.Outcome.ToAudio, is SyncJump.Outcome.ToBook -> landed(outcome)
+                    is SyncJump.Outcome.ToAudio, is SyncJump.Outcome.ToBook -> {
+                        landed(outcome)
+                        // Landed near the place asked, not on it: said so, and no sentence outlined.
+                        (outcome as? SyncJump.Outcome.ToAudio)?.takeIf { it.beside }?.let { host.toast(Strings.Sync.aboutHere(it.awayS)) }
+                        (outcome as? SyncJump.Outcome.ToBook)?.takeIf { it.beside }?.let { host.toast(Strings.Sync.aboutHere(it.awayS)) }
+                    }
                     SyncJump.Outcome.NotFound -> host.toast(notFound, long = true)
                     SyncJump.Outcome.NoVoice -> host.toast(Strings.Sync.noVoice(languageName(pair.language)))
                     SyncJump.Outcome.MatchAgain -> Confirm(host, Strings.Sync.MATCH_AGAIN_ASK, Strings.Sync.MATCH_AGAIN, Strings.Sync.CANCEL).show { yes ->
@@ -171,7 +177,7 @@ internal object ReadAndListen {
     }
 
     /** The book at `cfi`, its `sentence` outlined as it arrives: the reader under the player moved, else a new one. */
-    private fun toReader(host: MainActivity, from: PlayerScreen, book: BookRecord, cfi: String, sentence: String) {
+    private fun toReader(host: MainActivity, from: PlayerScreen, book: BookRecord, cfi: String, sentence: String?) {
         val all = host.screens.all()
         val under = all.getOrNull(all.size - 2) as? ReaderScreen
         if (all.lastOrNull() === from && under != null && under.book.id == book.id) {
@@ -206,7 +212,8 @@ internal class FindingSheet(private val cancel: () -> Unit) : Sheet() {
         panel.body.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Tokens.dp(context, LoadBar.HEIGHT))
             .apply { topMargin = Tokens.dp(context, Tokens.S4) })
         panel.body.addView(WideKey(context, Strings.Sync.CANCEL, chevron = false).apply { onTap { host.sheets.close() } },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Tokens.dp(context, Tokens.S4) })
+            // At the right, under the bar's end, as a sheet's last key stands.
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Tokens.dp(context, Tokens.S4); gravity = Gravity.END })
         b.post(tick)
         return panel
     }

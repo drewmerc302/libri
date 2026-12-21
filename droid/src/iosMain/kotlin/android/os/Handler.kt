@@ -50,7 +50,7 @@ open class HandlerThread(private val name: String) {
 
     protected open fun onLooperPrepared() {}
     fun getLooper(): Looper? = looperValue
-    val looper: Looper? get() = looperValue
+    val looper: Looper get() = looperValue ?: throw IllegalStateException("The thread is not started")
     fun quit(): Boolean = true
     fun quitSafely(): Boolean = true
     fun getName(): String = name

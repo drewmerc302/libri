@@ -28,6 +28,10 @@ import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.timeZoneForSecondsFromGMT
 import platform.Foundation.timeZoneWithName
 import platform.Foundation.uppercaseStringWithLocale
+import platform.Foundation.NSStringEnumerationByWords
+import platform.Foundation.enumerateSubstringsInRange
+import kotlinx.cinterop.convert
+import kotlinx.cinterop.useContents
 import platform.posix.fputs
 import platform.posix.stderr
 
@@ -507,4 +511,11 @@ actual class TreeMap<K, V> actual constructor() : AbstractMutableMap<K, V>() {
                 override fun remove() { next--; ks.removeAt(next); vs.removeAt(next) }
             }
         }
+}
+
+actual fun wordSegments(text: String, each: (start: Int, end: Int) -> Unit) {
+    if (text.isEmpty()) return
+    (text as NSString).enumerateSubstringsInRange(NSMakeRange(0u, text.length.convert()), NSStringEnumerationByWords) { _, range, _, _ ->
+        range.useContents { each(location.toInt(), (location + length).toInt()) }
+    }
 }

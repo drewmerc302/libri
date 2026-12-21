@@ -1,12 +1,15 @@
 package libri.app.audio
 
+import android.os.SystemClock
 import libri.app.kit.Strings
 import libri.app.shell.App
 import libri.app.shell.CrashLog
 import libri.core.model.AudiobookRecord
 import libri.core.model.BookRecord
+import libri.core.sync.BesideLandings
 import libri.core.sync.NextTry
 import libri.core.sync.Pairings
+import libri.core.sync.Search
 import libri.core.sync.SyncParallel
 import libri.core.util.Hash
 import java.io.File
@@ -40,6 +43,27 @@ class Pairs(private val app: App) {
         }
     }
 
+    /**
+     * The last jump's reading and decoding (core's Search.Work), for the next jump of the same pair: a jump back and forth
+     * within a few pages reads and decodes nothing again. One pair's at a time, for [JUMP_WORK_MS] after its jump; let
+     * go when the phone is short of memory. Sync thread.
+     */
+    @Volatile private var jumpWork: Triple<String, Long, Search.Work>? = null
+    private var watching = false
+
+    /** The work kept for pair `key` (its book's and audiobook's ids), if its last jump was lately. */
+    fun jumpWork(key: String): Search.Work? = jumpWork?.takeIf { it.first == key && SystemClock.elapsedRealtime() - it.second < JUMP_WORK_MS }?.third
+
+    /** A jump of pair `key` done: what it read and decoded kept, the last pair's let go. */
+    fun keepJumpWork(key: String, work: Search.Work) {
+        // Let go of at once, not on the sync thread, where a pairing would hold it up to three minutes (1.5 of the review).
+        if (!watching) { watching = true; app.whenShortOfMemory { jumpWork = null } }
+        jumpWork = Triple(key, SystemClock.elapsedRealtime(), work)
+    }
+
+    /** Where jumps landed beside the place asked, for the next jump from the same place (BesideLandings). Sync thread. */
+    val beside = BesideLandings()
+
     /** The audiobooks paired with a book, by id: the shelf's link on their covers. Database thread. */
     fun pairedAudio(): Set<String> = store.list().mapTo(HashSet()) { it.audioId }
 
@@ -50,6 +74,9 @@ class Pairs(private val app: App) {
     fun relinked(from: String, to: String) = app.threads.store { store.relinked(from, to) }
 
     companion object {
+        /** How long a jump's work stays for the next jump of the same pair. */
+        private const val JUMP_WORK_MS = 10 * 60 * 1000L
+
         /** The book's file as matched: its id, size and time. */
         fun bookKey(b: BookRecord): String = b.fileKey
 
@@ -67,9 +94,11 @@ class SyncLog(private val file: File? = null, private val background: (Runnable)
     class Entry(
         val way: String,
         val found: Boolean,
-        /** The fit of the place believed (NaN when none); how wide it searched; voice minutes read. */
+        /** The fit of the place believed (NaN when none). */
         val fit: Double,
+        /** How wide it searched. */
         val wide: String,
+        /** Minutes of voice read. */
         val voiceMinutes: Double,
         val voiceS: Double,
         val decodingS: Double,

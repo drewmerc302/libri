@@ -7,6 +7,7 @@ import android.os.ParcelFileDescriptor
 import libri.engine.book.ContentsEntry
 import libri.engine.io.ByteSource
 import libri.engine.pages.PdfOutline
+import libri.engine.pages.PdfPageLink
 import libri.ios.platform.PdfKitDoc
 import libri.ios.platform.pathOfFd
 import libri.ios.platform.readAll
@@ -97,6 +98,9 @@ class PdfDoc(private val descriptor: ParcelFileDescriptor, source: ByteSource? =
         return out
     }
 
+    /** Whether the engine's own text reader could not read the page. PDFKit reads every page here, so never. */
+    fun unread(page: Int): Boolean = false
+
     /** The page's links: where each lies (rectangles in page points) and where it goes. */
     fun links(page: Int): List<PdfLink> = synchronized(this) {
         open().links(page).map { l -> PdfLink(l.page, l.url, l.boxes.map { RectF(it.left, it.top, it.right, it.bottom) }) }
@@ -111,6 +115,21 @@ class PdfDoc(private val descriptor: ParcelFileDescriptor, source: ByteSource? =
     }
 
     private fun open(): PdfKitDoc = doc ?: throw IOException("the PDF is not open")
+
+    companion object {
+        /** Android's PDF module update (SDK extension S); none on iOS. */
+        fun sExtension(): Int = 0
+
+        /** Which way this device draws and reads a PDF, for Report a problem: PDFKit, its text too, as [WAY_PLATFORM]. */
+        fun way(): Int = WAY_PLATFORM
+
+        /** The platform draws the PDF and reads its text. */
+        const val WAY_PLATFORM = 0
+        /** Android 13 and 14 with the PDF module updated. */
+        const val WAY_UPDATED = 1
+        /** Android 13 and 14 without it: the text read by the engine. */
+        const val WAY_ENGINE_TEXT = 2
+    }
 }
 
 /**
@@ -120,4 +139,9 @@ class PdfDoc(private val descriptor: ParcelFileDescriptor, source: ByteSource? =
 class PdfMatch(val start: Int, val boxes: FloatArray, val text: String = "")
 
 /** A link on a PDF page: to page `page` of the book (0 or more), or out to `url` (page -1); `bounds` in page points. */
-class PdfLink(val page: Int, val url: String?, val bounds: List<RectF> = emptyList())
+class PdfLink(val page: Int, val url: String?, val bounds: List<RectF> = emptyList()) {
+    companion object {
+        /** A link the engine read from the file itself. */
+        fun of(link: PdfPageLink) = PdfLink(link.page, link.url, listOf(RectF(link.box[0], link.box[1], link.box[2], link.box[3])))
+    }
+}

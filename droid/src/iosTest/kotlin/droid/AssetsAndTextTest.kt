@@ -20,7 +20,7 @@ class AssetsAndTextTest {
 
     @Test fun assetManagerListsAndOpens() {
         assertTrue(assets.list("papers")!!.toList().containsAll(listOf("fiber.webp", "papyrus.webp", "pique.webp", "pique-height.png")))
-        assertEquals(21, assets.list("fonts")!!.size)
+        assertEquals(17, assets.list("fonts")!!.size)
     }
 
     @Test fun decodesFiberWebp() { val b = decode("papers/fiber.webp"); assertEquals(1024, b.width); assertEquals(1024, b.height) }
@@ -75,7 +75,7 @@ class AssetsAndTextTest {
 
     @Test fun everyBundledFontLoadsAndRenders() {
         val names = assets.list("fonts")!!
-        assertEquals(21, names.size)
+        assertEquals(17, names.size)
         for (name in names) {
             val face = assertNotNull(Typeface.createFromAsset(assets, "fonts/$name"), name)
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = 28f; color = Color.BLACK }

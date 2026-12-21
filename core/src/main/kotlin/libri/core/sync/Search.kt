@@ -9,6 +9,7 @@ import libri.engine.port.*
  *   PAIRING        Search.pair()          five places; the pair is accepted when three are found
  *   BOOK TO SOUND  Search.toAudio(s)      the second where sentence s begins, or null
  *   SOUND TO BOOK  Search.toBook(t)       the sentence spoken at second t, or null
+ *   BESIDE         toAudioBeside, toBookBeside (SearchBeside.kt)   a jump that lands beside a place it cannot hear
  *
  * A place is believed only when the 30 seconds of sound centered on it, laid over the voice's reading, fit under the
  * bar. Every search first looks 3 minutes each side of its guess and only then as wide as the guess is unsure. Text
@@ -20,7 +21,11 @@ const val SYNC_BAR = 2.80                    // a fit under this is believed
 private const val HOP_S = 10.0               // windows of sound stand 10 s apart
 private const val BEST = 6                   // full layings after the cheap first look
 internal const val NARROW = 180.0             // every search starts 3 minutes each side
+internal const val NEAR_GUESS = 30.0          // a jump given guessFirst looks this far each side of the pair's own guess first (phone_search's at, NEAR_EAR)
 internal const val WIDE = 900.0               // and goes at most 15 minutes each side
+internal const val BESIDE_STEP_S = 30.0       // a jump not found looks beside it by steps of 30 s (phone_search's step_s)
+internal const val APART = 60.0              // pairing: a place counts only this many seconds of sound or more from every place counted
+internal const val SIDE = 180.0               // pairing: a place not found narrow is looked for narrow this many seconds of reading on and back first
 private const val WIDEST = 2700.0            // once, at pairing, when nothing is known: 45 minutes each side
 internal const val SHARE = 0.10               // how unsure a guess is: a tenth of the distance to the nearest known place
 private const val PROBES = 3                 // voice minutes a jump to the book may read
@@ -40,8 +45,8 @@ private const val PIECE = 16000 * 120
 /**
  * The search for one pair over the book's sentences (SyncText.sentences). `cancelled` and `outOfTime` are asked between
  * any two layings and before each reading and decoding, and stop it with [SyncCancelled] or [SyncOutOfTime] (which
- * pair() catches; the reference's checks count 60 s, the phone's [SYNC_PAIRING_S]). `clock` (ns) only times the parts
- * for the Sync log; `doing` is told on the search's thread each time it turns to another part.
+ * pair() catches; the reference's checks count 60 s, the phone's [SYNC_PAIRING_S]). its parts are timed for the
+ * Sync log; `doing` is told on the search's thread each time it turns to another part.
  */
 class Search(
     val sentences: List<String>,
@@ -53,7 +58,6 @@ class Search(
     bar: Double = SYNC_BAR,
     private val cancelled: () -> Boolean = { false },
     private val parallel: SyncParallel = SyncParallel.ONE_BY_ONE,
-    private val clock: () -> Long = System::nanoTime,
     private val doing: (SyncPart) -> Unit = {},
     private val tried: (Try) -> Unit = {},
     wholeChars: Double? = null,
@@ -61,10 +65,12 @@ class Search(
     private val others: List<SyncVoice> = emptyList(),
     private val mapBar: Double? = SYNC_MAP_BAR,
     voiceMap: FloatArray? = null,
+    /** What the jump before read and decoded, for a jump of the same pair ([work]); null: nothing held. */
+    private val kept: Work? = null,
 ) {
     /** Learned at pairing's first place or given for a jump (phone_search's voice_map); always null with no `mapBar`. */
     var voiceMap: FloatArray? = if (mapBar != null) voiceMap else null
-        private set
+        private set(v) { field = v; layings.clear() }
     /** `mapBar` once a voice map is known, else the one given. */
     private var bar: Double = if (this.voiceMap != null && mapBar != null) mapBar else bar
 
@@ -83,7 +89,7 @@ class Search(
     var layNs = 0L
 
     /** A sentence read: its features by band number, and its samples while another band number may be asked for. */
-    private class Spoken(var x: ShortArray?) {
+    internal class Spoken(var x: ShortArray?) {
         val f = HashMap<Double, Frames>()
     }
     private var spoken = HashMap<Int, Spoken>()
@@ -97,8 +103,47 @@ class Search(
         private set
     /** While pairing: a sentence's features are made by every band number at once, from one transform of its sound. */
     private var everyBand = false
-    private class Held(val lo: Double, val hi: Double, val e: Frames)
-    private val held = ArrayList<Held>()
+    internal class Held(val lo: Double, val hi: Double, val e: Frames)
+
+    /** A reading of the voice: which voice, its sentences [i0, i1), and the band number its features were made by. */
+    private data class Read(val voice: SyncVoice, val i0: Int, val i1: Int, val alpha: Double)
+    /** A laying of the window centered on second `c`, from stretch `h`, over a reading: the cheap first look or in full. */
+    private data class LaidKey(val h: Held, val c: Double, val read: Read, val cheap: Boolean)
+    /**
+     * Every laying this search made, by what it was made from, so none is made twice (the review of 20 December, 3.4: a
+     * jump's first step beside repeated its plain look, the guess first part of the narrow look, pairing a place's
+     * narrow look before its wide one). A laying is the same made twice, so the search's results are the same; a path
+     * is kept only under the bar, where a look reads it. Let go with the voice map's change and at [forget].
+     */
+    private val layings = HashMap<LaidKey, Laying.Result>()
+    private val held = ArrayList<Held>().also { h -> kept?.let { h += it.held } }
+    /** The stretches handed on by [kept], and those of them this search used: only those used are handed on again. */
+    private val inherited: Set<Held> = kept?.held?.toHashSet() ?: emptySet()
+    private val used = HashSet<Held>()
+
+    /**
+     * What a jump read and decoded, kept for the next jump of the same pair while it is open: each sentence the voice
+     * read, by its words (the next jump's window may begin elsewhere), as its features by band number `alpha` (a search
+     * by another takes none of them), and the stretch of sound its narrow look decoded, by its seconds. A jump given it
+     * reads and decodes only what it lacks, and lands where a new search lands. Its review of 20 December (3.5): about
+     * 14 MB after a jump that found nothing, when it kept the voice's samples and every stretch; under 2 MB now.
+     */
+    class Work internal constructor(internal val spoken: Map<String, Spoken>, internal val held: List<Held>, internal val alpha: Double)
+
+    /** The second the search's first look stood round, for [work]: NaN before it. */
+    private var firstAt = Double.NaN
+
+    /**
+     * For the next jump; before [forget]: this search's sentences read, features only, and the stretches no wider than a
+     * narrow look's that hold its first look's second (one held in another dropped), those it was handed and used
+     * included.
+     */
+    fun work(): Work {
+        val byWords = HashMap<String, Spoken>()
+        for ((i, s) in spoken) s.f[alpha]?.let { f -> byWords[sentences[i]] = Spoken(null).also { it.f[alpha] = f } }
+        val near = held.filter { (it !in inherited || it in used) && it.lo <= firstAt && firstAt <= it.hi && it.hi - it.lo <= 2 * (NARROW + 15.0) + 1e-6 }
+        return Work(byWords, near.filter { h -> near.none { o -> o !== h && o.lo <= h.lo && h.hi <= o.hi } }, alpha)
+    }
     private val plain = Features.bank(1.0)
     /** The search thread's own laying, kept for its buffers until [forget]. */
     private var laying = Laying()
@@ -108,6 +153,7 @@ class Search(
     /** Drops the sound, the voice and the layings' buffers held in memory. */
     fun forget() {
         spoken.clear()
+        layings.clear()
         everyBand = false
         held.clear()
         laying = Laying()
@@ -134,13 +180,13 @@ class Search(
     private fun lay(q: Frames, r: Frames): Laying.Result {
         check()
         turnTo(SyncPart.LAYING)
-        val t0 = clock()
-        try { return laying.lay(q, r, map = voiceMap) } finally { layNs += clock() - t0 }
+        val t0 = System.nanoTime()
+        try { return laying.lay(q, r, map = voiceMap) } finally { layNs += System.nanoTime() - t0 }
     }
 
     // ---- the voice
 
-    private class Minute(val r: Frames, val i0: Int, val starts: IntArray)
+    private class Minute(val r: Frames, val i0: Int, val starts: IntArray, val read: Read)
 
     /** The voice reads half a minute each side of character `ch`: the features, the first sentence, each one's first frame. */
     private fun minute(ch: Double): Minute {
@@ -152,24 +198,24 @@ class Search(
         val starts = IntArray(i1 - i0)
         var at = 0
         for (i in i0 until i1) {
-            val x = spoken[i] ?: run {
+            val x = spoken[i] ?: kept?.takeIf { it.alpha == alpha }?.spoken?.get(sentences[i])?.also { spoken[i] = it } ?: run {
                 check()
                 turnTo(SyncPart.VOICE)
-                val t0 = clock()
-                val made = try { voice.read(sentences[i]) } finally { voiceNs += clock() - t0 }
+                val t0 = System.nanoTime()
+                val made = try { voice.read(sentences[i]) } finally { voiceNs += System.nanoTime() - t0 }
                 voiceS += made.size / 16000.0
                 readChars += sentences[i].length + 1
                 Spoken(made).also { spoken[i] = it }
             }
-            val t0 = clock()
+            val t0 = System.nanoTime()
             val f = x.f[alpha] ?: features(x)
-            layNs += clock() - t0
+            layNs += System.nanoTime() - t0
             starts[i - i0] = at
             at += f.n
             out += f
         }
         if (voiceS > 20.0) cps = readChars / voiceS
-        return Minute(Frames.join(out, Features.NCEP), i0, starts)
+        return Minute(Frames.join(out, Features.NCEP), i0, starts, Read(voice, i0, i1, alpha))
     }
 
     /**
@@ -197,7 +243,7 @@ class Search(
     private fun hold(lo0: Double, hi0: Double): Held {
         val lo = maxOf(0.0, lo0)
         val hi = minOf(dur, hi0)
-        for (h in held) if (h.lo <= lo && hi <= h.hi) return h
+        for (h in held) if (h.lo <= lo && hi <= h.hi) { if (h in inherited) used += h; return h }
         val from = (lo * 16000).toLong()
         val to = (hi * 16000).toLong()
         // Readied as a whole, so the sound can decode ahead while the stretch is measured piece by piece.
@@ -208,11 +254,11 @@ class Search(
             check()
             turnTo(SyncPart.SOUND)
             val count = minOf(PIECE.toLong(), to - at).toInt()
-            val t0 = clock()
-            val x = try { sound.read(at, count) } finally { soundNs += clock() - t0 }
-            val t1 = clock()
+            val t0 = System.nanoTime()
+            val x = try { sound.read(at, count) } finally { soundNs += System.nanoTime() - t0 }
+            val t1 = System.nanoTime()
             stream.add(x, 0, x.size)
-            layNs += clock() - t1
+            layNs += System.nanoTime() - t1
             if (x.size < count) break
             at += count
         }
@@ -222,15 +268,18 @@ class Search(
         return h
     }
 
-    /** Readies the sound of a 3-minute look round second t while the voice reads. */
-    private fun prepareNarrow(t: Double) {
-        val lo = maxOf(0.0, t - NARROW - 15.0)
-        val hi = minOf(dur, t + NARROW + 15.0)
+    /** Readies the sound of a 3-minute look (or one `half` each side) round second t while the voice reads. */
+    private fun prepareNarrow(t: Double, half: Double = NARROW) {
+        val lo = maxOf(0.0, t - half - 15.0)
+        val hi = minOf(dur, t + half + 15.0)
         if (hi > lo) sound.prepare((lo * 16000).toLong(), (hi * 16000).toLong())
     }
 
+    /** Tells the voice sentences `ids` (of [sentences]) will be asked for soon, in that order ([SyncVoice.ahead]). */
+    internal fun tellVoice(ids: Collection<Int>) = voice.ahead(ids.map { sentences[it] })
+
     /** The sentences the voice reads for a minute round character `ch`, a third more each side, the pace unsure yet. */
-    private fun aheadOf(ch: Double, out: LinkedHashSet<Int>) {
+    internal fun aheadOf(ch: Double, out: LinkedHashSet<Int>) {
         val half = 30.0 * cps * 4.0 / 3.0
         val i0 = maxOf(0, searchRight(c, ch - half) - 1)
         val i1 = minOf(sentences.size, maxOf(i0 + 1, searchLeft(c, ch + half)))
@@ -240,8 +289,8 @@ class Search(
     /** The features of the 30 s of sound centered on second `c`. */
     private fun window(c: Double): Frames {
         val h = hold(c - 15.0, c + 15.0)
-        val t0 = clock()
-        try { return window(h, c) } finally { layNs += clock() - t0 }
+        val t0 = System.nanoTime()
+        try { return window(h, c) } finally { layNs += System.nanoTime() - t0 }
     }
 
     /** As window(c), from the stretch [hold] gave; touches nothing of the search, so it may run side by side. */
@@ -281,7 +330,7 @@ class Search(
 
     /** Set when a jump finds nothing; cleared when one finds a place. */
     var missed: Missed? = null
-        private set
+        internal set
 
     /** The best full fit in the look under way, and its window's middle (s). */
     private var bestLaid = Double.NaN
@@ -293,6 +342,7 @@ class Search(
     private var spanNow = 0.0
 
     private fun begin(asked: Double, guess: Double, round: Double, span: Double) {
+        if (firstAt.isNaN()) firstAt = round
         bestLaid = Double.NaN
         bestAt = Double.NaN
         missed = null
@@ -313,32 +363,47 @@ class Search(
         return null
     }
 
-    /** Windows every 10 s within `span` of t, each looked at cheaply; the best six and t's own laid in full; those under the bar. */
-    private fun hits(r: Frames, t: Double, span: Double): List<Hit> {
+    /**
+     * Windows every 10 s within `span` of t, each looked at cheaply; the best six and t's own laid in full; those under the
+     * bar. A laying made already in this search is taken as it was ([layings]).
+     */
+    private fun hits(m: Minute, t: Double, span: Double): List<Hit> {
+        val r = m.r
         val n = (span / HOP_S).toInt()
         val cs = (-n..n).map { t + it * HOP_S }.filter { it in 15.0..(dur - 15.0) }
         if (cs.isEmpty() || r.n < 3) return emptyList()
         hold(cs.first() - 15.0, cs.last() + 15.0)
-        val r3 = Features.thirds(r)
         // The windows are made where they are laid and let go there: a wide look has hundreds.
         val from = cs.map { hold(it - 15.0, it + 15.0) }
         // Side by side, nothing shared but what is read: the cheap looks, then the full layings of those kept.
         val rough = DoubleArray(cs.size)
+        val roughOf = cs.indices.map { LaidKey(from[it], cs[it], m.read, cheap = true) }
+        val cheap = cs.indices.filter { i -> layings[roughOf[i]]?.also { rough[i] = it.fit } == null }
         check()
         turnTo(SyncPart.LAYING)
-        val t0 = clock()
-        parallel.run(cs.size) { i ->
-            if (!stopped()) rough[i] = window(from[i], cs[i]).let { w -> if (w.n >= 1400) layApart(Features.thirds(w), r3).fit else 9.0 }
+        if (cheap.isNotEmpty()) {
+            val r3 = Features.thirds(r)
+            val t0 = System.nanoTime()
+            parallel.run(cheap.size) { j ->
+                val i = cheap[j]
+                if (!stopped()) rough[i] = window(from[i], cs[i]).let { w -> if (w.n >= 1400) layApart(Features.thirds(w), r3).fit else 9.0 }
+            }
+            layNs += System.nanoTime() - t0
         }
-        layNs += clock() - t0
         check()
+        for (i in cheap) layings[roughOf[i]] = Laying.Result(NO_PATH, rough[i])
         val keep = cs.indices.sortedBy { rough[it] }.take(BEST).toMutableList()
         if (t in 15.0..(dur - 15.0) && keep.none { abs(cs[it] - t) < 0.01 }) keep += cs.indexOf(t)
         val full = arrayOfNulls<Laying.Result>(keep.size)
-        val t1 = clock()
-        parallel.run(keep.size) { k -> if (!stopped()) full[k] = layApart(window(from[keep[k]], cs[keep[k]]), r) }
-        layNs += clock() - t1
+        val fullOf = keep.map { LaidKey(from[it], cs[it], m.read, cheap = false) }
+        val laid = keep.indices.filter { k -> layings[fullOf[k]]?.also { full[k] = it } == null }
+        if (laid.isNotEmpty()) {
+            val t1 = System.nanoTime()
+            parallel.run(laid.size) { j -> val k = laid[j]; if (!stopped()) full[k] = layApart(window(from[keep[k]], cs[keep[k]]), r) }
+            layNs += System.nanoTime() - t1
+        }
         check()
+        for (k in laid) layings[fullOf[k]] = keepOf(full[k]!!)
         val out = ArrayList<Hit>()
         for (k in keep.indices) {
             val laid = full[k]!!
@@ -349,10 +414,26 @@ class Search(
     }
 
     /** 3 minutes each side first; only if nothing there fits, as wide as asked. */
-    private fun ladder(r: Frames, t: Double, span: Double): List<Hit> {
-        val h = hits(r, t, minOf(span, NARROW))
-        return if (h.isNotEmpty() || span <= NARROW) h else hits(r, t, span)
+    private fun ladder(m: Minute, t: Double, span: Double): List<Hit> {
+        val h = hits(m, t, minOf(span, NARROW))
+        return if (h.isNotEmpty() || span <= NARROW) h else hits(m, t, span)
     }
+
+    /** The window centered on second `c` laid over reading `m` in full, once in a search ([layings]). */
+    private fun layOnce(c: Double, m: Minute): Laying.Result = layOnce(hold(c - 15.0, c + 15.0), c, m)
+
+    private fun layOnce(h: Held, c: Double, m: Minute): Laying.Result {
+        val key = LaidKey(h, c, m.read, cheap = false)
+        layings[key]?.let { check(); turnTo(SyncPart.LAYING); return it }
+        val t0 = System.nanoTime()
+        val w = try { window(h, c) } finally { layNs += System.nanoTime() - t0 }
+        val laid = lay(w, m.r)
+        layings[key] = keepOf(laid)
+        return laid
+    }
+
+    /** What [layings] keeps of a laying: its path only under the bar, where a look reads it. */
+    private fun keepOf(l: Laying.Result) = if (l.fit < bar) l else Laying.Result(NO_PATH, l.fit)
 
     // ---- book to sound
 
@@ -362,17 +443,31 @@ class Search(
      */
     class ToAudio(val start: Double, val fit: Double, val agree: Int, val wide: Boolean, val sentence: Int, val mirrored: Boolean = false)
 
-    fun toAudio(s: Int, span0: Double? = null): ToAudio? = toAudio(s, span0, narrowFirst = true)
+    /**
+     * `guessFirst` (a jump, phone_search's `at` given the map's own guess): the windows [NEAR_GUESS] each side of the
+     * pair's guess are looked at first, judged as every window is; a place believed there is the answer, and none
+     * believed, the search goes on as if not asked (the same place every time: the four pairs, 2026-12-19, 92 jumps).
+     */
+    fun toAudio(s: Int, span0: Double? = null, guessFirst: Boolean = false): ToAudio? =
+        toAudio(s, span0, narrowFirst = true, at = if (guessFirst) known.tOf(c[s]) else null)
 
-    /** `narrowFirst` false: the narrow look was made already. `anchor` (pairing only): see [anchored]. */
-    private fun toAudio(s: Int, span0: Double?, narrowFirst: Boolean, anchor: Boolean = false): ToAudio? {
+    /** `narrowFirst` false: the narrow look was made already. `anchor` (pairing only): see [anchored]. `at`: see above. */
+    internal fun toAudio(s: Int, span0: Double?, narrowFirst: Boolean, anchor: Boolean = false, at: Double? = null): ToAudio? {
         val tg = minOf(maxOf(known.tOf(c[s]), 15.0), dur - 15.0)
         val span = span0 ?: known.span(tg)
         begin(c[s], tg, tg, span)
-        if (narrowFirst) prepareNarrow(tg)
+        val ta = at?.let { minOf(maxOf(it, 15.0), dur - 15.0) }
+        // The sound of the first look readied while the voice reads.
+        if (ta != null) prepareNarrow(ta, NEAR_GUESS) else if (narrowFirst) prepareNarrow(tg)
         val m = minute(c[s])
         val local = m.starts[s - m.i0]
-        val h = if (narrowFirst) ladder(m.r, tg, span) else hits(m.r, tg, span)
+        if (ta != null) {
+            val near = hits(m, ta, NEAR_GUESS)
+            val r = if (near.isEmpty()) null else settled(s, m, local, ta, near, mirror = !anchor)
+            if (r != null) { told(null, r); return r }
+            if (narrowFirst) prepareNarrow(tg)
+        }
+        val h = if (narrowFirst) ladder(m, tg, span) else hits(m, tg, span)
         if (h.isEmpty()) return miss(Miss.NO_FIT, tg)
         var r = settled(s, m, local, tg, h, mirror = !anchor)
         if (r == null) {
@@ -419,7 +514,7 @@ class Search(
         var settled = false
         for (k in 0 until 3) {
             if (est !in 15.0..(dur - 15.0)) return unfound(Miss.OUTSIDE)
-            val laid = lay(window(est), m.r)
+            val laid = layOnce(est, m)
             val path = laid.path
             fit = laid.fit
             laidFit(fit, est)
@@ -431,14 +526,17 @@ class Search(
         if (!settled) { unfound(Miss.UNSETTLED, fit); return mirrored(s, m, local, tg, h) }
         // The windows 10 s each side, laid side by side.
         val sides = doubleArrayOf(-10.0, 10.0).map { est + it }.filter { it in 15.0..(dur - 15.0) }
-        val beside = sides.map { window(it) }
+        val sideOf = sides.map { LaidKey(hold(it - 15.0, it + 15.0), it, m.read, cheap = false) }
         val both = arrayOfNulls<Laying.Result>(sides.size)
+        val lay = sides.indices.filter { k -> layings[sideOf[k]]?.also { both[k] = it } == null }
+        val beside = lay.associateWith { k -> val t1 = System.nanoTime(); try { window(sideOf[k].h, sides[k]) } finally { layNs += System.nanoTime() - t1 } }
         check()
         turnTo(SyncPart.LAYING)
-        val t0 = clock()
-        parallel.run(sides.size) { k -> if (!stopped()) both[k] = layApart(beside[k], m.r) }
-        layNs += clock() - t0
+        val t0 = System.nanoTime()
+        parallel.run(lay.size) { j -> val k = lay[j]; if (!stopped()) both[k] = layApart(beside.getValue(k), m.r) }
+        layNs += System.nanoTime() - t0
         check()
+        for (k in lay) layings[sideOf[k]] = keepOf(both[k]!!)
         var agree = 0
         for ((k, c2) in sides.withIndex()) {
             val laid = both[k]!!
@@ -465,7 +563,7 @@ class Search(
             var agree = 0
             for (c2 in doubleArrayOf(hit.c - 10.0, hit.c + 10.0)) {
                 if (c2 !in 15.0..(dur - 15.0)) continue
-                val laid = lay(window(c2), m.r)
+                val laid = layOnce(c2, m)
                 val p2 = laid.path
                 laidFit(laid.fit, c2)
                 if (laid.fit < bar && p2.first() < local && local < p2.last() && abs(c2 - 15 + firstAtLeast(p2, local).toDouble() / FPS - st) <= 1.0) agree++
@@ -522,7 +620,7 @@ class Search(
             // sentences are read, as the reference's minute() reads them.
             if (g < -30.0 * cps || g > c.last() + 30.0 * cps) return miss(Miss.PAST_TEXT, g0)
             val m = minute(g)
-            val h = ladder(m.r, t, span)
+            val h = ladder(m, t, span)
             if (h.isEmpty()) return miss(Miss.NO_FIT, g0)
             val mine = h.firstOrNull { abs(it.c - t) < 0.01 }
             if (mine != null) {
@@ -581,7 +679,8 @@ class Search(
     /** What a pairing stopped at its minute hands on: places, band number, first-place looks finished, the voice map. */
     class Kept(val places: List<Known.Place>, val alpha: Double, val looks: Int, val voiceMap: FloatArray? = null)
 
-    private class Look(val fr: Double, val span: Double, val narrowFirst: Boolean, val alpha: Double)
+    /** A first-place look: its share, how wide, narrow first, its band number, and how many [SIDE] steps of reading aside. */
+    private class Look(val fr: Double, val span: Double, val narrowFirst: Boolean, val alpha: Double, val k: Int = 0)
 
     /** A place found against the order of those before it, and not kept: its share of the book, character and second. */
     class Unordered(val share: Double, val ch: Double, val t: Double)
@@ -631,29 +730,78 @@ class Search(
     fun pair(sections: List<Int> = emptyList(), earlier: Kept? = null, marks: List<Double> = emptyList(), third: () -> Unit = {},
         last: Double? = null, front: Double = 0.0, place: (Int) -> Unit = {}): Paired {
         fun sent(fr: Double) = at(fr, sections)
+        /** The sentence k steps of [SIDE] seconds of reading on (k < 0: back) from the place at share fr. */
+        fun aside(fr: Double, k: Int) = minOf(sentences.size - 2, maxOf(1, searchLeft(c, c[sent(fr)] + k * SIDE * cps)))
         everyBand = true
-        // All five places' sentences told to the voice at once, the first first (10% first with no marks).
-        val wanted = LinkedHashSet<Int>()
-        for (fr in if (marks.isEmpty()) listOf(TENTH) + PLACES.filter { it != TENTH } else PLACES.toList()) aheadOf(c[sent(fr)], wanted)
-        voice.ahead(wanted.map { sentences[it] })
         val mine = sections.isNotEmpty() && marks.isNotEmpty() && abs(sections.sumOf { it.toDouble() } - c.last()) <= 0.5
         val lined = if (mine) Chapters(sections.map { it.toDouble() }, marks) else null
         val aim: ((Double) -> Double)? = if (lined != null && lined.trusted) lined::second else null
         val aimed = aim != null
         // The front matter counts only where nothing aims.
         val body = if (aim == null) front else 0.0
+        // For the minute: the first place's looks finished, and the band number that found the places (until step 3
+        // chooses one); an earlier try's, to begin with.
+        val lead = if (earlier != null && earlier.places.isEmpty()) earlier.alpha else last
+        val order = if (lead != null && ALPHAS.any { it == lead }) doubleArrayOf(lead) + ALPHAS.filter { it != lead } else ALPHAS
+        var done = earlier?.looks ?: 0
+        var by = earlier?.alpha ?: order[0]
+        // 1. a first place. Breadth first: the 3-minute look at 50%, 30%, 70% by the first band number only, so a place
+        //    bad in itself (music, an effect) costs one look. Sideways before wide: then those three narrow by the first
+        //    band number SIDE seconds of reading on and back (10% and 90% are looked for so where the other places are).
+        //    Then by place: its 3-minute look by the other band numbers, then 15 minutes each side by every one; then once
+        //    much wider at the middle. One list of 48 looks that `done` counts into; with nothing to aim by, 6 more at its
+        //    head: 10% by every band number.
+        val three = PLACES.take(3)
+        val looks = (if (aim == null) order.map { Look(TENTH, NARROW, true, it) } else emptyList()) +
+            three.map { Look(it, NARROW, true, order[0]) } +
+            three.flatMap { fr -> listOf(1, -1).map { k -> Look(fr, NARROW, true, order[0], k) } } +
+            three.flatMap { fr -> listOf(false, true).flatMap { wide -> order.filter { wide || it != order[0] }.map { Look(fr, if (wide) WIDE else NARROW, !wide, it) } } } +
+            order.map { Look(PLACES[0], WIDEST, true, it) }
+        val firstPlace = earlier == null || earlier.places.isEmpty()
+        val left = if (firstPlace) looks.drop(done) else emptyList()
+        // All five places' sentences told to the voice at once, the first first (10% first with no marks); after the
+        // three, the first place's sideways looks still to come, so the voice reads them while the narrow looks lay
+        // (the review of 20 December, 3.2). Those not read are dropped once a first place is found.
+        val wanted = LinkedHashSet<Int>()
+        for (fr in if (marks.isEmpty()) listOf(TENTH) + PLACES.filter { it != TENTH } else PLACES.toList()) {
+            aheadOf(c[sent(fr)], wanted)
+            if (fr == three.last()) for (l in left) if (l.k != 0) aheadOf(c[aside(l.fr, l.k)], wanted)
+        }
+        voice.ahead(wanted.map { sentences[it] })
         // A place is kept only when its character and second both run in order with every place found before it (Known
         // assumes order); one out of order is taken back out and told in `unordered`.
         val unordered = ArrayList<Unordered>()
         val on = LinkedHashMap<Double, Int>()
+        // Sideways before wide (the review of 19 December, item 18): not found narrow, a place is looked for narrow at the
+        // sentence SIDE seconds of reading on, then back, and only then as wide as before. A find out of order, or nearer
+        // than APART seconds of sound to a place counted, is taken back and the next step tried (its review of 20
+        // December, 1.4: on a short audiobook a step aside reached the next place, and three places could be two).
         fun kept(fr: Double): Boolean {
             val before = known.a
-            val r = toAudio(sent(fr), null, narrowFirst = true, anchor = true) ?: return false
-            val ch = c[r.sentence]
-            if (before.all { (it.ch < ch && it.t < r.start) || (it.ch > ch && it.t > r.start) }) { on[fr] = r.sentence; return true }
-            known.a = before
-            unordered += Unordered(fr, ch, r.start)
-            return false
+            fun fits(r: ToAudio?): Boolean {
+                if (r == null) return false
+                val ch = c[r.sentence]
+                if (before.all { ((it.ch < ch && it.t < r.start) || (it.ch > ch && it.t > r.start)) && abs(it.t - r.start) >= APART }) {
+                    on[fr] = r.sentence
+                    return true
+                }
+                known.a = before
+                unordered += Unordered(fr, ch, r.start)
+                return false
+            }
+            for (k in intArrayOf(0, 1, -1)) {
+                if (fits(toAudio(aside(fr, k), NARROW, narrowFirst = true, anchor = true))) return true
+                if (k != 0) continue
+                // Not found narrow: the sideways looks' sentences told to the voice, and the wide look's sound readied
+                // while they are read and laid (3.2).
+                val ahead = LinkedHashSet<Int>()
+                for (j in intArrayOf(1, -1)) aheadOf(c[aside(fr, j)], ahead)
+                voice.ahead(ahead.map { sentences[it] })
+                val tg = minOf(maxOf(known.tOf(c[sent(fr)]), 15.0), dur - 15.0)
+                val span = known.span(tg)
+                if (span > NARROW) prepareNarrow(tg, span)
+            }
+            return fits(toAudio(sent(fr), null, narrowFirst = true, anchor = true))
         }
         val rows = ArrayList<Pair<Double, Boolean>>()
         val med = LinkedHashMap<Double, Double>()
@@ -661,12 +809,6 @@ class Search(
         fun tell() {
             if (!told && rows.count { it.second } >= NEED) { told = true; third() }
         }
-        // For the minute: the first place's looks finished, and the band number that found the places (until step 3
-        // chooses one); an earlier try's, to begin with.
-        val lead = if (earlier != null && earlier.places.isEmpty()) earlier.alpha else last
-        val order = if (lead != null && ALPHAS.any { it == lead }) doubleArrayOf(lead) + ALPHAS.filter { it != lead } else ALPHAS
-        var done = earlier?.looks ?: 0
-        var by = earlier?.alpha ?: order[0]
         if (earlier?.voiceMap != null && mapBar != null) { voiceMap = earlier.voiceMap; bar = mapBar }
         try {
             var first: Double? = null
@@ -674,35 +816,35 @@ class Search(
                 alpha = by
                 known = Known(c.last(), dur, earlier.places, aim, body)
             } else {
-                // 1. a first place. Breadth first: the 3-minute look at 50%, 30%, 70% by the first band number only, so a
-                //    place bad in itself (music, an effect) costs one look. Then by place: its 3-minute look by the other
-                //    band numbers, then 15 minutes each side by every one; then once much wider at the middle. One list of
-                //    42 looks that `done` counts into; with nothing to aim by, 6 more at its head: 10% by every band number.
+                // 1. a first place, by `looks` (above).
                 place(1)
-                val three = PLACES.take(3)
-                val looks = (if (aim == null) order.map { Look(TENTH, NARROW, true, it) } else emptyList()) +
-                    three.map { Look(it, NARROW, true, order[0]) } +
-                    three.flatMap { fr -> listOf(false, true).flatMap { wide -> order.filter { wide || it != order[0] }.map { Look(fr, if (wide) WIDE else NARROW, !wide, it) } } } +
-                    order.map { Look(PLACES[0], WIDEST, true, it) }
-                val left = looks.drop(done)
                 val none = Known(c.last(), dur, aim = aim, front = body)
                 for (fr in (if (aim == null) listOf(TENTH) else emptyList()) + three) {
                     if (left.any { it.fr == fr && it.narrowFirst }) prepareNarrow(minOf(maxOf(none.tOf(c[sent(fr)]), 15.0), dur - 15.0))
                 }
                 known = none
+                val widened = HashSet<Double>()
                 for (l in left) {
                     alpha = l.alpha
                     known = Known(c.last(), dur, aim = aim, front = body)
-                    val r = toAudio(sent(l.fr), l.span, l.narrowFirst, anchor = true)
+                    // A place's first sideways look: the sound of its wide looks readied while the voice reads (3.2).
+                    if (l.k != 0 && widened.add(l.fr)) prepareNarrow(minOf(maxOf(known.tOf(c[sent(l.fr)]), 15.0), dur - 15.0), WIDE)
+                    val r = toAudio(if (l.k != 0) aside(l.fr, l.k) else sent(l.fr), l.span, l.narrowFirst, anchor = true)
                     done++
                     if (r != null) {
                         first = l.fr
                         by = l.alpha
+                        // The first place's sideways readings told ahead are no longer wanted.
+                        voice.notAhead()
                         if (others.isNotEmpty()) by = choose(r.sentence, r.start, by)
                         if (mapBar != null) {
                             alpha = by
                             learnMap(window(minOf(maxOf(r.start, 15.0), dur - 15.0)), minute(c[r.sentence]).r, mapBar)
                         }
+                        // The other places' readings told again, to the voice chosen, in the order step 2 asks for them.
+                        val rest = LinkedHashSet<Int>()
+                        for (fr in if (first == TENTH) PLACES.sorted() else PLACES.toList()) if (fr != first) aheadOf(c[sent(fr)], rest)
+                        voice.ahead(rest.map { sentences[it] })
                         break
                     }
                 }
@@ -736,9 +878,9 @@ class Search(
             val laid = DoubleArray(pairs.size)
             check()
             turnTo(SyncPart.LAYING)
-            val t0 = clock()
+            val t0 = System.nanoTime()
             parallel.run(pairs.size) { k -> if (!stopped()) laid[k] = layApart(pairs[k].first, pairs[k].second).fit }
-            layNs += clock() - t0
+            layNs += System.nanoTime() - t0
             check()
             for ((i, a) in ALPHAS.withIndex()) med[a] = median((0 until found.size).map { laid[i * found.size + it] })
             val best = med.entries.minBy { it.value }.key
@@ -782,7 +924,8 @@ class Search(
             add(spoken)
             repeat(others.size) { add(HashMap()) }
         }
-        val w = window(minOf(maxOf(start, 15.0), dur - 15.0))
+        val wc = minOf(maxOf(start, 15.0), dur - 15.0)
+        val wh = hold(wc - 15.0, wc + 15.0)
         val fits = DoubleArray(voices.size) { Double.NaN }
         var best = Double.NaN
         var at = 0
@@ -795,9 +938,9 @@ class Search(
                 try {
                     for (a in ALPHAS) {
                         alpha = a
-                        val r = minute(c[s]).r
-                        if (r.n == 0) break
-                        val f = lay(w, r).fit
+                        val m = minute(c[s])
+                        if (m.r.n == 0) break
+                        val f = layOnce(wh, wc, m).fit
                         if (fits[k].isNaN() || f < fits[k]) fits[k] = f
                         if (best.isNaN() || f < best) { best = f; at = k; band = a }
                     }
@@ -820,7 +963,10 @@ class Search(
         return band
     }
 
-    private companion object {
+    internal companion object {
+        /** A laying's path [layings] does not keep. */
+        val NO_PATH = IntArray(0)
+
         /** numpy's searchsorted, side 'right': the first index whose value is above x. */
         fun searchRight(a: DoubleArray, x: Double): Int {
             var lo = 0

@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.RenderNode
 import android.graphics.RuntimeShader
 import android.graphics.Shader
+import android.os.SystemClock
 import android.util.Log
 import libri.app.shell.CrashLog
 import libri.core.reader.LabInk
@@ -17,6 +18,7 @@ import libri.core.reader.dentOn
 import libri.core.reader.hairAlpha
 import libri.core.reader.sheetNumbers
 import libri.engine.book.Work
+import libri.engine.render.PageLines
 import kotlin.math.ceil
 
 /**
@@ -40,15 +42,19 @@ class InkLayer(private val work: Work) {
         // The sheet compares by its key, as every paper bake makes a new one.
         val lab = params?.lab != null
         val same = params == this.params && sheet?.key == this.sheet?.key
-        val wasLab = this.params?.lab != null
-        val hadInk = this.params != null
         this.params = params
         this.sheet = sheet
         if (same) return
         version++
-        // Armed once per process and when the shader changes: the check reads a whole page back from the GPU.
-        if (params != null && (!armedOnce || (hadInk && lab != wasLab))) { checks = CHECKED_PAGES; armedOnce = true }
+        if (params == null) return
+        // Armed once per process and when the shader changes, Clean between or not: the check reads a whole page back from the GPU.
+        val was = inkedLab
+        inkedLab = lab
+        if (!armedOnce || (was != null && lab != was)) { checks = CHECKED_PAGES; armedOnce = true }
     }
+
+    /** Whether the last ink this layer had used the Lab shader; kept through Clean. Null before its first ink. */
+    private var inkedLab: Boolean? = null
 
     /** How many more pages are checked for coming back blank (Baker.blank) before they are shown. */
     private var checks = 0
@@ -75,16 +81,20 @@ class InkLayer(private val work: Work) {
                 return@onInkThread
             }
             val foot = if (lab != null && marks != null) FootStrip.shader(marks.lines, height) else null
+            val t0 = SystemClock.uptimeMillis()
             val letters = Baker.renderText(text, width, height)
             var picture: Bitmap? = null
             if (letters != null) {
                 val step = ceil(reachOf(p, given?.thirst ?: NO_SHEET.thirst)).toInt().coerceAtLeast(1)
+                val t1 = SystemClock.uptimeMillis()
                 val cover = Baker.coverage(text, width, height, step)
+                val t2 = SystemClock.uptimeMillis()
                 val inked = RenderNode("ink").neverDarkened()
                 inked.setPosition(0, 0, width, height)
                 val c = inked.beginRecording(width, height)
-                val drawn = try { draw(c, p, page, letters, width.toFloat(), height.toFloat(), given, foot, marks?.cap, cover, step.toFloat()) } finally { inked.endRecording() }
+                val drawn = try { draw(c, p, page, letters, width.toFloat(), height.toFloat(), given, foot, marks?.caps, cover, step.toFloat()) } finally { inked.endRecording() }
                 if (drawn) picture = Baker.render(inked, width, height)
+                FirstBakes.page(t1 - t0, t2 - t1, SystemClock.uptimeMillis() - t2)
                 if (picture != null && check && Baker.blank(picture)) {
                     CrashLog.step("ink came back blank")
                     picture = null
@@ -140,15 +150,16 @@ class InkLayer(private val work: Work) {
          */
         fun draw(
             c: Canvas, p: InkParams, page: Int, letters: Bitmap, width: Float, height: Float, sheet: Sheet? = null,
-            foot: Shader? = null, cap: FloatArray? = null, cover: Bitmap? = null, step: Float = 1f,
+            foot: Shader? = null, caps: FloatArray? = null, cover: Bitmap? = null, step: Float = 1f,
         ): Boolean {
             if (!Device.inkRuns) return false
             val l = p.lab
             if (l != null && Device.labInkBroken) return false
             val s = try {
-                val s = if (l != null) configureLab(p, l, page, letters, sheet ?: NO_SHEET, foot, cap) else configure(p, page, letters, sheet ?: NO_SHEET)
+                val s = if (l != null) configureLab(p, l, page, letters, sheet ?: NO_SHEET, foot) else configure(p, page, letters, sheet ?: NO_SHEET)
                 s.setInputShader("coverage", cover?.let { linear(it) } ?: everywhere())
                 s.setFloatUniform("coverStep", step)
+                setCaps(s, caps)
                 s
             } catch (e: RuntimeException) {
                 // The lab inks have a shader of their own: when the phone will not take it, they alone are drawn clean.
@@ -160,6 +171,18 @@ class InkLayer(private val work: Work) {
             c.drawRect(0f, 0f, width, height, paint)
             paint.shader = null
             return true
+        }
+
+        /** The drop caps' boxes and sizes (PageLines.caps); the rest of the shader's places are empty boxes. */
+        private fun setCaps(s: RuntimeShader, caps: FloatArray?) {
+            val boxes = FloatArray(PageLines.MOST_CAPS * 4)
+            val sizes = FloatArray(PageLines.MOST_CAPS) { 1f }
+            for (i in 0 until (caps?.size ?: 0) / PageLines.CAP_NUMBERS) {
+                caps!!.copyInto(boxes, i * 4, i * PageLines.CAP_NUMBERS, i * PageLines.CAP_NUMBERS + 4)
+                sizes[i] = caps[i * PageLines.CAP_NUMBERS + 4].coerceIn(1f, MOST_CAP)
+            }
+            s.setFloatUniform("capBox", boxes)
+            s.setFloatUniform("capSize", sizes)
         }
 
         private fun linear(b: Bitmap) = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }
@@ -222,7 +245,7 @@ class InkLayer(private val work: Work) {
                 .also { flat = it }
 
         /** The shader for a lab ink, its numbers in device px for this page. */
-        private fun configureLab(p: InkParams, l: LabInk, page: Int, letters: Bitmap, sheet: Sheet, foot: Shader?, cap: FloatArray?): RuntimeShader {
+        private fun configureLab(p: InkParams, l: LabInk, page: Int, letters: Bitmap, sheet: Sheet, foot: Shader?): RuntimeShader {
             val s = lab ?: RuntimeShader(Shaders.LAB).also { lab = it }
             s.setColorUniform("inkColor", if (p.text == 0) 0 else p.text or (0xFF shl 24))
             // Device pixels per lab pixel: the lab's lengths are CSS px at a type size of 17.
@@ -258,8 +281,6 @@ class InkLayer(private val work: Work) {
                 s.setFloatUniform("dent", 0f)
             }
             s.setFloatUniform("foot", if (foot != null) l.foot.toFloat() else 0f)
-            // The drop cap takes no tone toward the foot: none is an empty box.
-            if (cap != null) s.setFloatUniform("capBox", cap[0], cap[1], cap[2], cap[3]) else s.setFloatUniform("capBox", 0f, 0f, 0f, 0f)
             // Kept inside the letters, so on a true black page too.
             s.setFloatUniform("carved", l.carved.toFloat())
             // Which alpha curve: the text paler than the page or darker; the ratio of their luminances.
@@ -301,17 +322,19 @@ class InkLayer(private val work: Work) {
             return hi.toFloat()
         }
 
-        /** A color's relative luminance (WCAG), 0..1. */
-        private fun luminance(c: Int): Double {
-            fun ch(v: Int): Double { val s = v / 255.0; return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4) }
-            return 0.2126 * ch(Color.red(c)) + 0.7152 * ch(Color.green(c)) + 0.0722 * ch(Color.blue(c))
-        }
-
         /** The type size the ink lab measured its lengths at, in CSS px. */
         private const val LAB_TYPE = 17f
+
+        /** The largest a drop cap's ink is scaled, in times the text's: a cap of eight lines. */
+        private const val MOST_CAP = 10f
 
         /** How much of a CSS px (InkParams.css) widens the blur: none. */
         private const val GRAIN = 0f
     }
 }
 
+/** A color's relative luminance (WCAG), 0..1. */
+internal fun luminance(c: Int): Double {
+    fun ch(v: Int): Double { val s = v / 255.0; return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4) }
+    return 0.2126 * ch(Color.red(c)) + 0.7152 * ch(Color.green(c)) + 0.0722 * ch(Color.blue(c))
+}

@@ -8,13 +8,13 @@
 #
 # It needs the Kotlin compiler's jars and JUnit 4. Every Gradle distribution has them in its lib
 # folder, so it looks there: $KOTLIN_LIB if set, then $GRADLE_HOME/lib, /opt/gradle-*/lib and the
-# Gradle wrapper's downloads under ~/.gradle. When none is found it runs the same thing through
+# Gradle wrapper's downloads under $GRADLE_USER_HOME (else ~/.gradle). When none is found it runs the same thing through
 # ./gradlew instead (the wrapper is added in stage 0).
 set -e
 cd "$(dirname "$0")/.."
 
 G=""
-for d in "$KOTLIN_LIB" "$GRADLE_HOME/lib" /opt/gradle-*/lib "$HOME"/.gradle/wrapper/dists/*/*/gradle-*/lib; do
+for d in "$KOTLIN_LIB" "$GRADLE_HOME/lib" /opt/gradle-*/lib "${GRADLE_USER_HOME:-$HOME/.gradle}"/wrapper/dists/*/*/gradle-*/lib; do
   if [ -n "$d" ] && ls "$d"/kotlin-compiler-embeddable-*.jar >/dev/null 2>&1; then G="$d"; break; fi
 done
 if [ -z "$G" ]; then
@@ -42,7 +42,7 @@ cp() { out=""; for p in "$@"; do [ -n "$p" ] && out="$out${out:+$SEP}$(native_pa
 # The first jar matching a pattern, in lib or lib/plugins; JUnit also in Gradle's download cache
 # (any build that ran its tests left it there).
 jar() { ls "$G"/$1 "$G"/plugins/$1 2>/dev/null | head -1; }
-cached() { ls "$HOME"/.gradle/caches/modules-2/files-2.1/$1 2>/dev/null | head -1; }
+cached() { ls "${GRADLE_USER_HOME:-$HOME/.gradle}"/caches/modules-2/files-2.1/$1 2>/dev/null | head -1; }
 STD=$(jar 'kotlin-stdlib-[0-9]*.jar')
 KC_JARS="$STD"
 for p in 'kotlin-compiler-embeddable-*.jar' 'kotlin-script-runtime-*.jar' 'kotlin-reflect-*.jar' 'kotlin-daemon-embeddable-*.jar' 'trove4j-*.jar' 'annotations-[0-9]*.jar' 'kotlinx-coroutines-core-jvm-*.jar'; do
@@ -81,7 +81,12 @@ case "$1" in
     # shellcheck disable=SC2086
     "$JAVA" -Djava.awt.headless=true -cp "$(cp "$STD" $OUT/main $OUT/test "$JUNIT_JAR" "$HAMCREST_JAR")" org.junit.runner.JUnitCore $CLASSES 2>&1 | grep -v "^Picked up"
     ;;
-  desk) shift; "$JAVA" -Djava.awt.headless=true -cp "$(cp "$STD" $OUT/main)" libri.desk.DeskKt "$@" 2>&1 | grep -v "^Picked up" ;;
+  desk)
+    # The tool's own exit status is kept through the filter (a sweep that finds a row wider than the page ends with 1).
+    # Under set -e a failing command would end the braces before its status is written: 0 first, the status on failure.
+    shift; status_file=$(mktemp); echo 0 > "$status_file"
+    { "$JAVA" -Djava.awt.headless=true -cp "$(cp "$STD" $OUT/main)" libri.desk.DeskKt "$@" 2>&1 || echo $? > "$status_file"; } | grep -v "^Picked up"
+    status=$(cat "$status_file"); rm -f "$status_file"; exit "$status" ;;
   app) exec ./gradlew -q :app:testDebugUnitTest ;;
   *) echo "usage: tools/kc.sh build | test | app | desk <args>"; exit 2 ;;
 esac

@@ -4,18 +4,29 @@ import android.graphics.Paint
 import android.graphics.text.LineBreaker
 import android.graphics.text.MeasuredText
 import libri.engine.text.Hyphenator
+import libri.engine.text.RomanianSyllables
 import libri.engine.util.IntList
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Hyphenation from the phone's own patterns, with none shipped: LineBreaker breaks the word at a width too narrow for it,
+ * Hyphenation from the phone's own patterns, with none shipped (Romanian, which Android has none for, from Libri's own
+ * syllable rules, RomanianSyllables): LineBreaker breaks the word at a width too narrow for it,
  * with hyphenation on and the word's language set, and each next width ends just short of the point found before, giving
  * the next one down; a break with no hyphen ends it. Cached per word and language. Called from several layout threads:
  * the cache is shared, the paint and the breaker are each thread's own.
  */
 class Hyphens : Hyphenator {
     private val cache = ConcurrentHashMap<String, IntArray>()
+
+    /**
+     * Words asked for so far, those not found in the cache, and the time finding those took (ns): an opening's line in
+     * Timings says what its share of them cost, to tell whether keeping a book's points would pay.
+     */
+    val asked = AtomicLong()
+    val fresh = AtomicLong()
+    val freshNanos = AtomicLong()
     private val locales = ConcurrentHashMap<String, Locale>()
     private val tools = ThreadLocal.withInitial { Tools() }
 
@@ -35,7 +46,15 @@ class Hyphens : Hyphenator {
         val word = String(text, start, end - start)
         // Held to a size, or it would keep every word of every book read for the life of the app. Past it, it starts again.
         if (cache.size > MOST_WORDS) cache.clear()
-        val found = cache.getOrPut("$language|$word") { find(word, language) }
+        asked.incrementAndGet()
+        // Romanian from Libri's own syllable rules: Android ships no patterns for it.
+        val found = cache.getOrPut("$language|$word") {
+            val t0 = System.nanoTime()
+            val points = if (language.lowercase().let { it == "ro" || it.startsWith("ro-") || it.startsWith("ro_") }) RomanianSyllables.points(word) else find(word, language)
+            fresh.incrementAndGet()
+            freshNanos.addAndGet(System.nanoTime() - t0)
+            points
+        }
         for (p in found) into.add(p)
     }
 

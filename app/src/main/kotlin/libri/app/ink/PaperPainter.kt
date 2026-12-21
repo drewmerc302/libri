@@ -136,6 +136,7 @@ class PaperPainter(private val work: Work, private val assets: AssetManager) {
         }
         baking = true
         work.background {
+            // A paper that cannot be made leaves the page its plain color.
             val baked = try { make(key) } catch (e: Exception) { Baked(key, null, null) }
             work.main {
                 baking = false
@@ -298,7 +299,7 @@ class PaperPainter(private val work: Work, private val assets: AssetManager) {
     /** Whether the paper now is ready to draw: plain, or baked (an image paper may have no texture picture at all). */
     val ready: Boolean get() = layers.isEmpty() || shown?.key?.of(layers, dark) == true
 
-    /** What is drawn now, for a still's stamp: the same object while the paper drawn stays the same. */
+    /** What is drawn now, for the Curl's stills and the bars' colors: the same object while the paper drawn stays the same. */
     val drawn: Any? get() = shown
 
     /** What the paper now gives the ink: its height (none until baked) and [set]'s numbers. */
@@ -326,11 +327,16 @@ class PaperPainter(private val work: Work, private val assets: AssetManager) {
     private fun make(key: Key): Baked {
         val moving = key.layers.filter { !it.fixed && it.texture == null }
         val fixed = key.layers.filter { it.fixed && it.texture == null }
+        val t0 = SystemClock.uptimeMillis()
         val drawn = key.layers.mapNotNull { l -> l.texture?.let { tiled(it, l.size, key) } }
+        val t1 = SystemClock.uptimeMillis()
         // The ink's height: an image paper's tile, else the computed paper's own layer to grip.
         val height = key.layers.firstNotNullOfOrNull { l -> l.texture?.let { heightOf(it, l.size, key) } }
             ?: key.layers.firstOrNull { it.grip && it.tile != null }?.let { heightOf(it.tile!!, it.size, key) }
-        return Baked(key, layer(moving, key), layer(fixed, key), drawn, height)
+        val t2 = SystemClock.uptimeMillis()
+        val baked = Baked(key, layer(moving, key), layer(fixed, key), drawn, height)
+        FirstBakes.paper(t1 - t0, t2 - t1, SystemClock.uptimeMillis() - t2)
+        return baked
     }
 
     /** A paper's height for the ink: a repeating gray tile, its key, and its ridges' width on the page in device px. */
@@ -344,7 +350,7 @@ class PaperPainter(private val work: Work, private val assets: AssetManager) {
     }
 
     /** A paper size's CSS px ("Npx Npx"); null when not read. */
-    private fun cssPx(size: String): Float? = Regex("^([\\d.]+)px").find(size)?.groupValues?.get(1)?.toFloatOrNull()
+    private fun cssPx(size: String): Float? = CSS_PX.find(size)?.groupValues?.get(1)?.toFloatOrNull()
 
     private fun repeating(b: Bitmap, css: Float, density: Float): BitmapShader = BitmapShader(b, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
         val k = css * density / b.width
@@ -539,11 +545,9 @@ class PaperPainter(private val work: Work, private val assets: AssetManager) {
 
         private const val MAX_TILES = 24
 
+        private val CSS_PX = Regex("^([\\d.]+)px")
+
         /** Whether a page color is dark (as core's isDark: relative luminance under 0.25); `fallback` for a color not read. */
-        fun darkColor(color: Int, fallback: Boolean): Boolean {
-            fun linear(c: Int): Double { val v = c / 255.0; return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4) }
-            val l = 0.2126 * linear(Color.red(color)) + 0.7152 * linear(Color.green(color)) + 0.0722 * linear(Color.blue(color))
-            return if (Color.alpha(color) == 0) fallback else l < 0.25
-        }
+        fun darkColor(color: Int, fallback: Boolean): Boolean = if (Color.alpha(color) == 0) fallback else luminance(color) < 0.25
     }
 }

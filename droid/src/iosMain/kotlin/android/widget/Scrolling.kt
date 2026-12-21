@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.VelocityTracker
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
@@ -541,6 +542,30 @@ abstract class DroidScrollContainer(context: Context, private val vertical: Bool
         }
         lastSmooth = SystemClock.uptimeMillis()
     }
+
+    /**
+     * A key that scrolls: the arrows along its axis by a step (to the end with Alt), space by a page (back with Shift),
+     * page up and down by a page, home and end to the ends. Only a key going down; false when nothing can scroll.
+     */
+    open fun executeKeyEvent(event: KeyEvent): Boolean {
+        if (getScrollRange() <= 0 || event.action != KeyEvent.ACTION_DOWN) return false
+        val back = if (vertical) View.FOCUS_UP else View.FOCUS_LEFT
+        val on = if (vertical) View.FOCUS_DOWN else View.FOCUS_RIGHT
+        val backKey = if (vertical) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_LEFT
+        val onKey = if (vertical) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_RIGHT
+        return when (event.keyCode) {
+            backKey -> if (event.isAltPressed()) fullScroll(back) else arrowScroll(back)
+            onKey -> if (event.isAltPressed()) fullScroll(on) else arrowScroll(on)
+            KeyEvent.KEYCODE_SPACE -> { pageScroll(if (event.isShiftPressed()) back else on); true }
+            KeyEvent.KEYCODE_PAGE_UP -> pageScroll(back)
+            KeyEvent.KEYCODE_PAGE_DOWN -> pageScroll(on)
+            KeyEvent.KEYCODE_MOVE_HOME -> fullScroll(back)
+            KeyEvent.KEYCODE_MOVE_END -> fullScroll(on)
+            else -> false
+        }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = super.dispatchKeyEvent(event) || executeKeyEvent(event)
 
     fun fullScroll(direction: Int): Boolean {
         val down = direction == View.FOCUS_DOWN || direction == View.FOCUS_RIGHT

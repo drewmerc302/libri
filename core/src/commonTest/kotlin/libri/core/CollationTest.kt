@@ -46,7 +46,6 @@ class CollationTest {
         p.eq("shelf title", shelf(ShelfSort.TITLE))
         p.eq("shelf recent", shelf(ShelfSort.RECENT))
         p.eq("shelf added", shelf(ShelfSort.ADDED))
-        p.eq("shelf unread", shelf(ShelfSort.UNREAD))
         p.eq(
             "shelf author",
             sortShelf(authors.mapIndexed { i, a -> Item("t$i", author = a) }, ShelfSort.AUTHOR) { it }.joinToString(" | ") { it.author },

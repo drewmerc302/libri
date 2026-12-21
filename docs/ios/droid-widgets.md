@@ -68,3 +68,9 @@ droid (`:droid:iosSimulatorArm64Test`):
 - EditText has no context menu, drag handles of its own (UIKit supplies them while the field is up), or undo of its own (password input types map to secure entry in the field).
 - `libri.droid.host.EditorOverlay.container` falls back to the key window's root view; DroidHost does not set it.
 - `InputMethodManager` routes to the overlay.
+
+### ScrollView keys
+
+`ScrollView` and `HorizontalScrollView` take keys after their focused child has had them, through `executeKeyEvent` as on
+Android: the arrows along the axis by a step (to the end with Alt), space by a page (back with Shift), page up and down,
+home and end. The app's `StillScroll` overrides it to keep keys from scrolling with E-ink on.

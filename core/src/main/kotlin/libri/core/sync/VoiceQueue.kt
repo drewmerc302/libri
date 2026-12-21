@@ -15,17 +15,19 @@ class VoiceStopped : RuntimeException("the voice stopped answering")
  * After three nulls in a row [read] raises [VoiceStopped], so a pairing ends in seconds and says why. A [read] of the
  * sentence being read waits for that reading rather than queuing it again.
  */
-class VoiceQueue(private val speak: (String) -> ShortArray?, name: String = "libri-sync-voice") : SyncVoice {
+class VoiceQueue(private val speak: (String) -> ShortArray?) : SyncVoice {
     private val lock = Object()
     private val queue = ArrayDeque<String>()
     /** Read and not yet taken. */
     private val done = HashMap<String, ShortArray>()
     private var reading: String? = null
+    /** The sentence a [read] waits for, if one does. */
+    private var wanted: String? = null
     private var failedInARow = 0
     private var stopped = false
     private var closed = false
 
-    /** For the Sync log: sentences the engine was given, and how many of them failed or gave nothing. */
+    /** Sentences the engine was given, and how many of them failed or gave nothing. */
     @Volatile var spoken = 0
         private set
     @Volatile var failed = 0
@@ -33,7 +35,7 @@ class VoiceQueue(private val speak: (String) -> ShortArray?, name: String = "lib
     @Volatile var empty = 0
         private set
 
-    private val reader = Thread({ work() }, name).apply { isDaemon = true; start() }
+    private val reader = Thread({ work() }, "libri-sync-voice").apply { isDaemon = true; start() }
 
     override fun read(sentence: String): ShortArray = synchronized(lock) {
         done.remove(sentence)?.let { return it }
@@ -43,10 +45,15 @@ class VoiceQueue(private val speak: (String) -> ShortArray?, name: String = "lib
             queue.addFirst(sentence)
         }
         lock.notifyAll()
-        while (!closed) {
-            if (stopped) throw VoiceStopped()
-            done.remove(sentence)?.let { return it }
-            lock.wait()
+        wanted = sentence
+        try {
+            while (!closed) {
+                if (stopped) throw VoiceStopped()
+                done.remove(sentence)?.let { return it }
+                lock.wait()
+            }
+        } finally {
+            wanted = null
         }
         ShortArray(0)
     }
@@ -54,6 +61,11 @@ class VoiceQueue(private val speak: (String) -> ShortArray?, name: String = "lib
     override fun ahead(sentences: List<String>) = synchronized(lock) {
         for (s in sentences) if (s != reading && s !in done && s !in queue) queue.addLast(s)
         lock.notifyAll()
+    }
+
+    override fun notAhead() = synchronized(lock) {
+        queue.retainAll { it == wanted }
+        Unit
     }
 
     private fun work() {

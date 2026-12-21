@@ -517,6 +517,7 @@ open class View(val context: Context) : Drawable.Callback {
         // A view with a layer is drawn into a surface of its own size on Android: whatever it paints stays inside it.
         if (parent.clipChildren || layerTypeValue != LAYER_TYPE_NONE) canvas.clipRect(0f, 0f, w.toFloat(), h.toFloat())
         if (clipToOutlineValue) clipOutline(canvas)
+        clipBoundsValue?.let { canvas.clipRect(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()) }
         if (alphaValue < 1f) {
             if (alphaValue <= 0f) { canvas.restoreToCount(saved); return true }
             canvas.saveLayerAlpha(0f, 0f, w.toFloat(), h.toFloat(), (alphaValue * 255f + 0.5f).toInt())
@@ -693,6 +694,26 @@ open class View(val context: Context) : Drawable.Callback {
         set(value) { forceDarkAllowedValue = value }
     open fun hasOverlappingRendering(): Boolean = true
 
+    private var clipBoundsValue: Rect? = null
+    /** A rectangle in the view's own coordinates its drawing is clipped to; null for none. Set copies it. */
+    var clipBounds: Rect?
+        get() = clipBoundsValue?.let { Rect(it) }
+        set(value) {
+            if (value == clipBoundsValue) return
+            clipBoundsValue = value?.let { Rect(it) }
+            invalidate()
+        }
+    fun getClipBounds(): Rect? = clipBounds
+    fun getClipBounds(outRect: Rect): Boolean { val c = clipBoundsValue ?: return false; outRect.set(c); return true }
+    fun setClipBounds(r: Rect?) { clipBounds = r }
+
+    /** The least size the view asks for: its minimum, or its background's when that is larger. */
+    protected val suggestedMinimumHeight: Int get() = getSuggestedMinimumHeight()
+    protected val suggestedMinimumWidth: Int get() = getSuggestedMinimumWidth()
+
+    /** Android's highlight of a focused view that has no focused look of its own; droid draws none, so only kept. */
+    var defaultFocusHighlightEnabled: Boolean = true
+
     var clipToOutline: Boolean
         get() = clipToOutlineValue
         set(value) { clipToOutlineValue = value; invalidate() }
@@ -721,13 +742,13 @@ open class View(val context: Context) : Drawable.Callback {
     fun setOverScrollMode(m: Int) { overScrollModeValue = m }
     var isVerticalScrollBarEnabled: Boolean
         get() = verticalScrollBar
-        set(value) { verticalScrollBar = value }
+        set(value) { setVerticalScrollBarEnabled(value) }
     var isHorizontalScrollBarEnabled: Boolean
         get() = horizontalScrollBar
         set(value) { horizontalScrollBar = value }
     fun isVerticalScrollBarEnabled(): Boolean = verticalScrollBar
     fun isHorizontalScrollBarEnabled(): Boolean = horizontalScrollBar
-    fun setVerticalScrollBarEnabled(on: Boolean) { verticalScrollBar = on }
+    open fun setVerticalScrollBarEnabled(verticalScrollBarEnabled: Boolean) { verticalScrollBar = verticalScrollBarEnabled }
     fun setHorizontalScrollBarEnabled(on: Boolean) { horizontalScrollBar = on }
     private var scrollBarStyleValue = SCROLLBARS_INSIDE_OVERLAY
     var scrollBarStyle: Int
@@ -849,7 +870,7 @@ open class View(val context: Context) : Drawable.Callback {
     open fun isFocused(): Boolean = focusedValue
     open fun hasFocus(): Boolean = focusedValue
     fun hasFocusable(): Boolean = focusableValue
-    fun setDefaultFocusHighlightEnabled(on: Boolean) {}
+    fun setDefaultFocusHighlightEnabled(on: Boolean) { defaultFocusHighlightEnabled = on }
     var isSelected: Boolean
         get() = selectedValue
         set(value) { setSelected(value) }

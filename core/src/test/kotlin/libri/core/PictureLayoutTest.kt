@@ -82,8 +82,8 @@ class PictureLayoutTest {
     }
 
     /**
-     * A row is searched by halving (the review's P5): every rectangle and every middle line, down and across, left to right
-     * and right to left, with gaps and without, gives what walking every page gives.
+     * A row is searched by halving: every rectangle and every middle line, down and across, left to right and right to
+     * left, with gaps and without, gives what walking every page gives.
      */
     @Test fun aRowSearchedByHalvingAgreesWithWalkingIt() {
         val shapesOf = listOf<(Int) -> Float>({ 1.4f }, { if (it % 3 == 0) 0.6f else 1.5f })

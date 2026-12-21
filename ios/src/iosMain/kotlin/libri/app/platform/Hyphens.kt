@@ -7,7 +7,10 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.usePinned
 import libri.engine.port.synchronized
+import java.util.concurrent.atomic.AtomicLong
+import libri.engine.port.System
 import libri.engine.text.Hyphenator
+import libri.engine.text.RomanianSyllables
 import libri.engine.util.IntList
 import platform.CoreFoundation.CFRangeMake
 import platform.CoreFoundation.CFRelease
@@ -20,7 +23,8 @@ import platform.Foundation.NSLocale
 import platform.Foundation.currentLocale
 
 /**
- * Hyphenation from the system's own patterns (Core Foundation), with none shipped: the word's break points are asked
+ * Hyphenation from the system's own patterns (Core Foundation), with none shipped (Romanian, as on Android, from Libri's
+ * own syllable rules, RomanianSyllables): the word's break points are asked
  * from its end, each next one before the last found. A language the system has no patterns for gives no points. Cached
  * per word and language. Called from several layout threads: the caches are shared under one monitor, the Core
  * Foundation calls themselves run outside it.
@@ -29,6 +33,14 @@ class Hyphens : Hyphenator {
     private val lock = Any()
     private val cache = HashMap<String, IntArray>()
 
+    /**
+     * Words asked for so far, those not found in the cache, and the time finding those took (ns): an opening's line in
+     * Timings says what its share of them cost, as on Android.
+     */
+    val asked = AtomicLong()
+    val fresh = AtomicLong()
+    val freshNanos = AtomicLong()
+
     /** A language's locale, or null when the system has no hyphenation for it. Created once, kept for the life of the app. */
     private val locales = HashMap<String, COpaquePointer?>()
 
@@ -36,8 +48,15 @@ class Hyphens : Hyphenator {
         if (end - start < 2) return
         val word = text.concatToString(start, end)
         val key = "$language|$word"
+        asked.incrementAndGet()
         val known = synchronized(lock) { cache[key] }
-        val found = known ?: find(word, language).also { found ->
+        val found = known ?: run {
+            val t0 = System.nanoTime()
+            val points = if (language.lowercase().let { it == "ro" || it.startsWith("ro-") || it.startsWith("ro_") }) RomanianSyllables.points(word) else find(word, language)
+            fresh.incrementAndGet()
+            freshNanos.addAndGet(System.nanoTime() - t0)
+            points
+        }.also { found ->
             synchronized(lock) {
                 // Held to a size, or it would keep every word of every book read for the life of the app. Past it, it starts again.
                 if (cache.size > MOST_WORDS) cache.clear()
