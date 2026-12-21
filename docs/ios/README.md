@@ -11,8 +11,9 @@ and whatever it needs on iOS is ported in the merge itself, so the branch always
 
 | Upstream | Merged into this branch | What the iOS side needed |
 |---|---|---|
+| Libri 103 (`8d63ff7`, 2026-12-21) | `ae4042a`, 2026-12-21 | Nothing new to port. Settings moved: the E-ink note is now in Settings › General and the turn animation in Aa › Navigation, so the iOS changes to both moved with them |
 | Libri 102 (`3b0f7ab`, 2026-12-21) | `cbdb8c7`, 2026-12-21 | Word breaking for text selection with E-ink on, through Foundation; droid gained `Trace`, `Process` start times, frame metrics, `PathInterpolator`, `GradientDrawable`, text outlines and ScrollView keys; a Unicode class Kotlin/Native lacks (`\p{N}`) rewritten |
-| Android 13 support (`6b7f7c5`, [#1](https://github.com/Sadsnake1/libri/pull/1)) | `a966097`, 2026-12-19 | Nothing beyond the merge |
+| Android 13 support (`6b7f7c5`) | `a966097`, 2026-12-19 | Nothing beyond the merge |
 | README: downloads badge (`49ac9f5`, 2026-12-16) | the base of the port | |
 
 Up to date with upstream `main` as of 2026-12-21.
