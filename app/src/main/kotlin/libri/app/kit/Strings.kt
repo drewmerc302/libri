@@ -871,6 +871,8 @@ object Strings {
         const val STILL = "E-ink"
         /** Under the E-ink switch while it is on. */
         const val STILL_SAYS = "E-ink turns off all animations, including page turns."
+        /** STILL_SAYS where page turns keep moving with E-ink on (Device.stillTurnsMove). */
+        const val STILL_SAYS_TURNS_MOVE = "E-ink turns off all animations except page turns."
         const val ORIENTATION = "Orientation"
         const val SYSTEM = "System"
         const val AUTO = "Auto"

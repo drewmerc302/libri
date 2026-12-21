@@ -12,6 +12,7 @@ import android.view.animation.DecelerateInterpolator
 import libri.app.ink.PaperPainter
 import libri.app.ink.neverDarkened
 import libri.app.kit.Tokens
+import libri.app.platform.Device
 import libri.app.page.PageView.Companion.AHEAD
 import libri.app.page.PageView.Companion.TURN_MS
 import kotlin.math.abs
@@ -196,7 +197,7 @@ internal fun PageView.curlFromScrolled(direction: Int) {
     val start = object : Runnable {
         override fun run() {
             if (scrollTurn != direction || animator != null) return
-            if (c.hasPicture(s, content, content, width, height) || frames++ >= SHOWN_WAIT_FRAMES || Tokens.calm) curlTo(direction, true)
+            if (c.hasPicture(s, content, content, width, height) || frames++ >= SHOWN_WAIT_FRAMES || turnsCalm) curlTo(direction, true)
             else postOnAnimation(this)
         }
     }
@@ -252,9 +253,16 @@ internal fun PageView.slideTo(direction: Int, from: Float) {
     animate(from, to, (TURN_MS * left * turns.hurry).toLong().coerceAtLeast(60), { v -> shift = v }) { done(direction) }
 }
 
+/**
+ * Whether a turn is made at once: as every motion is (Tokens.calm), except with E-ink on where the platform keeps turns
+ * moving (Device.stillTurnsMove), which follows the phone's animation setting alone.
+ */
+internal val turnsCalm: Boolean
+    get() = if (Tokens.still && Device.stillTurnsMove) !ValueAnimator.areAnimatorsEnabled() else Tokens.calm
+
 /** Runs `step` from `from` to `to` over `ms`, then `end`; `end` also runs at once if another turn starts first. */
 internal fun PageView.animate(from: Float, to: Float, ms: Long, step: (Float) -> Unit, ease: TimeInterpolator = DecelerateInterpolator(), end: () -> Unit) {
-    if (Tokens.calm) {
+    if (turnsCalm) {
         step(to)
         end()
         return
@@ -271,7 +279,7 @@ internal fun PageView.animate(from: Float, to: Float, ms: Long, step: (Float) ->
             end()
         }
     }
-    a.duration = ms
+    a.duration = (ms * Device.turnPace).toLong()
     a.interpolator = ease
     // The eased fraction is a plain float; the animated value would be boxed each frame.
     a.addUpdateListener { step(from + (to - from) * it.animatedFraction); invalidate() }

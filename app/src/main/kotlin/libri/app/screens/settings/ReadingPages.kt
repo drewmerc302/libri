@@ -16,6 +16,7 @@ import libri.core.reader.PageDirection
 import libri.core.reader.TapZones
 import libri.core.reader.TurnAnimation
 import libri.core.reader.withStillScreen
+import libri.app.platform.Device
 
 /**
  * Navigation: what turns the pages, where a tap turns them, how a page moves, the turn animation and the pages'
@@ -67,16 +68,18 @@ class NavigationPage : SettingsPage(Strings.Settings.NAVIGATION) {
             }
         })
 
-        // With E-ink on no page turn is animated, whatever is chosen: None shows, dimmed, and the choice is kept.
+        // With E-ink on no page turn is animated, whatever is chosen: None shows, dimmed, and the choice is kept. Not where
+        // the platform keeps turns moving (Device.stillTurnsMove).
         heading(w.TURN_ANIMATION)
         add(Segments(context, listOf(w.TURN_SLIDE, w.TURN_CURL, w.TURN_NONE)).follow {
             val s = app.settings
-            selected = TurnAnimation.VALUES.indexOf(if (s.stillScreen) TurnAnimation.NONE else s.turnAnimation).coerceAtLeast(0)
-            enabled(!s.stillScreen)
+            val still = s.stillScreen && !Device.stillTurnsMove
+            selected = TurnAnimation.VALUES.indexOf(if (still) TurnAnimation.NONE else s.turnAnimation).coerceAtLeast(0)
+            enabled(!still)
         }.apply {
             onPick { i ->
                 val a = TurnAnimation.VALUES[i]
-                if (!app.settings.stillScreen && app.settings.turnAnimation != a) update(app.settings.copy(turnAnimation = a), inPlace = true)
+                if ((!app.settings.stillScreen || Device.stillTurnsMove) && app.settings.turnAnimation != a) update(app.settings.copy(turnAnimation = a), inPlace = true)
             }
         })
 
@@ -113,7 +116,7 @@ class ScreenPage : SettingsPage(Strings.Settings.SCREEN) {
                 onTap { update(withStillScreen(app.settings, !app.settings.stillScreen), inPlace = true) }
             },
         )))
-        add(quietLine(context, w.STILL_SAYS).follow { visibility = if (app.settings.stillScreen) View.VISIBLE else View.GONE })
+        add(quietLine(context, if (Device.stillTurnsMove) w.STILL_SAYS_TURNS_MOVE else w.STILL_SAYS).follow { visibility = if (app.settings.stillScreen) View.VISIBLE else View.GONE })
         heading(w.ORIENTATION)
         if (context.resources.configuration.smallestScreenWidthDp >= 600) {
             add(Label(context, Tokens.BODY, muted = true).apply { text = w.BY_SYSTEM })

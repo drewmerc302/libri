@@ -5,6 +5,7 @@ import android.os.SystemClock
 import libri.app.ink.neverDarkened
 import libri.app.kit.Tokens
 import libri.app.page.PageView.Companion.AHEAD
+import libri.app.platform.Device
 import libri.app.shell.CrashLog
 
 /* How a PageView's text is inked off the main thread, the shown page first, and faded in over clean text when late. */
@@ -25,10 +26,11 @@ internal fun PageView.inkKey(s: KeptPage): String {
 
 /**
  * With E-ink on (one paint per page), whether the page can be shown complete: inked, or never to be (no text, ink
- * failed). A turn waits for it as for a page not laid out. Always true otherwise.
+ * failed). A turn waits for it as for a page not laid out. Always true otherwise, and where turns keep moving with
+ * E-ink on (Device.stillTurnsMove): there a turn starts at once, and ink not made yet fades in as without E-ink.
  */
 internal fun PageView.whole(offset: Int): Boolean {
-    if (!Tokens.still || flat || !inking) return true
+    if (!Tokens.still || Device.stillTurnsMove || flat || !inking) return true
     val s = slots[offset + 1]
     return s.failed || source?.hasText(offset) == false || (s.inked != null && s.inkedFor == inkKey(s))
 }
@@ -137,7 +139,7 @@ internal fun PageView.inkPage(offset: Int, s: KeptPage, key: String) {
             if (s === slots[1]) inkHold.noteInkTime(lookGen, SystemClock.uptimeMillis() - askedAt)
             s.inked = picture; s.inkedFor = key; s.inkedSeed = seed; s.standIn = false
             // Its clean text was on screen: the ink fades in over it, unless animations are off.
-            if (s.showedClean && !Tokens.calm && (s === slots[1] || shift != 0f)) s.fadeFrom = SystemClock.uptimeMillis() else s.showedClean = false
+            if (s.showedClean && !turnsCalm && (s === slots[1] || shift != 0f)) s.fadeFrom = SystemClock.uptimeMillis() else s.showedClean = false
         }
         s.recorded = false
         invalidate()

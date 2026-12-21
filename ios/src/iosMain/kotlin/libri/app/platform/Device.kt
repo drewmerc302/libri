@@ -33,6 +33,15 @@ object Device {
     /** Whether the ink runs, as far as is known: allowed, and its shader taken. */
     val inkRuns: Boolean get() = inkAllowed && !inkBroken
 
+    /**
+     * Whether a page turn keeps its animation with E-ink on. Yes: no iPhone or iPad screen is e-ink, so E-ink here is
+     * the look, and without motion a turn over unbroken text cannot be seen to have happened. The rest of E-ink stays.
+     */
+    val stillTurnsMove: Boolean = true
+
+    /** How long a page turn's animation takes, as a share of its own time: half as long again as Android's. */
+    val turnPace: Float = 1.5f
+
     /** Whether the kit's shader runs (plain shadows stand in when it does not), and why not. */
     val kitShaded: Boolean get() = Surface.shared.shaded
     val kitProblem: String? get() = Surface.shared.problem

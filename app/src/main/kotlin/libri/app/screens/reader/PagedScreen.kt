@@ -47,6 +47,7 @@ import libri.core.reader.withHalf
 import libri.engine.book.ContentsEntry
 import libri.engine.io.ChannelSource
 import libri.engine.place.Cfi
+import libri.app.platform.Device
 
 /**
  * Reading a PDF or a comic: pages turn, or scroll down or across, as core's Navigation says. With the bars up the page
@@ -264,7 +265,7 @@ class PagedScreen(internal val book: BookRecord, internal val visiting: Boolean 
         lightKey()
         // None on a still screen; a PDF's pages always slide, whatever is chosen.
         page.turnStyle = when {
-            s.stillScreen -> TurnAnimation.NONE
+            s.stillScreen && !Device.stillTurnsMove -> TurnAnimation.NONE
             isPdf -> TurnAnimation.SLIDE
             else -> s.turnAnimation
         }

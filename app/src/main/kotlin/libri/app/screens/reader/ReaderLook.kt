@@ -14,6 +14,7 @@ import libri.core.reader.TurnAnimation
 import libri.core.reader.isNightHalf
 import libri.core.reader.nightLightOnPage
 import libri.core.reader.themeOf
+import libri.app.platform.Device
 
 /** The reading theme's colors on the page, its status lines and everything over it; the bars take the app's palette. */
 internal fun ReaderScreen.paint() {
@@ -51,8 +52,8 @@ internal fun ReaderScreen.paint() {
     pageColors = pagePalette(now.dark, bg, fg)
     if (host.screens.all().lastOrNull() === this) host.pageColors(pageColors)
     bars.repaint()
-    // A still (e-ink) screen gets no turn animation, whatever is chosen.
-    page.turnStyle = if (s.stillScreen) TurnAnimation.NONE else s.turnAnimation
+    // A still (e-ink) screen gets no turn animation, whatever is chosen, unless the platform keeps turns moving.
+    page.turnStyle = if (s.stillScreen && !Device.stillTurnsMove) TurnAnimation.NONE else s.turnAnimation
     // Page direction: right to left turns forward with a swipe to the right, slides and curls from the left, and swaps the sides' taps.
     val rtl = s.pageDirection == PageDirection.RTL
     page.rightToLeft = rtl
