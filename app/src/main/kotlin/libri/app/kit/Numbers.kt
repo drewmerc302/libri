@@ -410,9 +410,12 @@ class Wheel(context: Context, private val values: List<String>, private val face
             }
             MotionEvent.ACTION_UP -> {
                 if (Tokens.still) {
+                    // Still, the wheel does not roll under the finger, so a swipe or a tap on the picked row shows every
+                    // choice in a menu (a turn made unseen at the lift reads as a random pick); a tap on a peek turns to
+                    // the name tapped, which is in view.
                     val middle = height / 2f
-                    val way = stillWheelStep(dragging, downY, event.y, middle - keyH / 2, middle + keyH / 2)
-                    if (way != 0) turn(way)
+                    val way = stillWheelStep(false, downY, event.y, middle - keyH / 2, middle + keyH / 2)
+                    if (dragging || way == 0) choose() else turn(way)
                 } else if (dragging) {
                     performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                     pick?.invoke(selected)
