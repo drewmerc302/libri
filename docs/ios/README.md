@@ -21,6 +21,12 @@ Up to date with upstream `main` as of 2026-12-21.
 
 Newest first. Each one is in [DIVERGENCES.md](DIVERGENCES.md) where it changes behavior shared with Android.
 
+- **Page turns with E-ink on** (`baa5fd3`): a turn waited up to 4 seconds for the next page's ink, then changed the
+  page with no motion, so over unbroken text it was hard to see that it had turned. On iOS a turn now starts at once
+  and keeps the chosen slide or curl with E-ink on. Turns also take half as long again as on Android.
+- **Ink drawn on the GPU** (`ea6f8e7`): the ink shader ran on the CPU and took 1.1 to 1.4 seconds a page on an iPad mini
+  and an iPhone 15 Pro. Through Metal it takes 12 to 18 ms, and about 155 ms for the first page.
+- **The back of a curling page** (`6d9239c`): it was solid black. It now shows as the paper.
 - **Wheels with E-ink on** (`d35c90d`): with E-ink on a wheel does not roll, so a swipe moved the font, ink or paper
   choice one row with nothing to see, and a tap did nothing. A swipe or a tap on the picked row now opens the menu
   of choices.
@@ -137,11 +143,6 @@ Seen working on an iPad simulator (the library, reader and reading settings also
 
 Known problems:
 
-- **Page turns with ink on, on the iPad mini:** with an ink or paper style other than None, page turns stop
-  animating on the device and the new page just appears. The simulator animates them at 60 fps with the same
-  settings, so the cause is not found yet. The likely suspect is that `:droid` bakes the ink on the CPU, where
-  Android uses the GPU. The same cost shows when a book opens: its first page stays blank for a second or two while
-  the ink is made.
 - **Android wording on iOS:** a few shared strings mention Android or ML Kit ("Android does not let apps take the
   Download folder", "Translated by Google, with ML Kit"). Fixing them means platform-aware strings in shared code.
 - **System bars and orientation:** the app's choices (hide the status bar, dark status icons, hide the home
