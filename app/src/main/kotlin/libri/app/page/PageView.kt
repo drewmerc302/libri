@@ -317,6 +317,8 @@ class PageView(context: Context) : View(context), PageSource.Listener {
         if (waitingTurn == 0) return
         waitingTurn = 0
         removeCallbacks(giveUp)
+        // It may have been a queued one: those behind it go too.
+        turns.reset()
     }
 
     /** A turn `direction` waits for its page, made when the page comes ([giveUp] after [WAIT_MS]). */

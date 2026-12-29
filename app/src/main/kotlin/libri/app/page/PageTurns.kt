@@ -246,7 +246,10 @@ internal fun PageView.done(direction: Int) {
     val way = turns.nextQueued()
     if (way != 0) post {
         val s = source
-        if (s != null && s.has(way) && s.ready(way) && animator == null) { turns.quicker(HURRY); turnNow(way, true) } else turns.dropQueued()
+        if (s == null || !s.has(way) || animator != null || waitingTurn != 0) { turns.dropQueued(); return@post }
+        turns.quicker(HURRY)
+        // Its page is often a moment behind the turn that just ended: made on arrival, as a tap's at rest.
+        if (s.ready(way)) turnNow(way, true) else waitFor(way, true)
     }
 }
 
