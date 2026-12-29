@@ -10,9 +10,10 @@ import libri.core.port.lowercase as coreLowercase
 
 typealias Charsets = libri.engine.port.Charsets
 
+fun String(bytes: ByteArray): String = decodeBytes(bytes, 0, bytes.size, Charsets.UTF_8)
 fun String(bytes: ByteArray, charset: Charset): String = decodeBytes(bytes, 0, bytes.size, charset)
 fun String(bytes: ByteArray, offset: Int, length: Int, charset: Charset): String = decodeBytes(bytes, offset, length, charset)
-fun String.toByteArray(charset: Charset): ByteArray = encodeString(this, charset)
+fun String.toByteArray(charset: Charset = Charsets.UTF_8): ByteArray = encodeString(this, charset)
 
 /** java.lang.String.codePointAt: the code point at the index, a surrogate pair read as one. */
 fun String.codePointAt(index: Int): Int = libri.engine.port.Character.codePointAt(this, index)

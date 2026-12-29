@@ -154,6 +154,7 @@ fun Throwable.initCause(cause: Throwable?): Throwable = this
 expect open class IOException : Exception {
     constructor()
     constructor(message: String?)
+    constructor(message: String?, cause: Throwable?)
 }
 
 expect interface Closeable : AutoCloseable {

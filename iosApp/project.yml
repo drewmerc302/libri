@@ -21,6 +21,10 @@ targets:
       - path: Libri
       - path: ../app/src/main/assets
         type: folder
+      # core's own files (the pairing's models), as core/... in the bundle (a folder named libri would be the app's own file, Libri, to a disk that ignores case).
+      - path: ../core/src/main/resources/libri/core
+        type: folder
+        buildPhase: resources
     info:
       path: Libri/Info.plist
       properties:

@@ -69,6 +69,7 @@ actual fun codePointToLowerCase(cp: Int): Int = UnicodeData.toLowerCase(cp)
 actual open class IOException : Exception {
     actual constructor() : super()
     actual constructor(message: String?) : super(message)
+    actual constructor(message: String?, cause: Throwable?) : super(message, cause)
 }
 
 actual interface Closeable : AutoCloseable {

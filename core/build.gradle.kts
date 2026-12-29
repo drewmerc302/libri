@@ -11,10 +11,14 @@ kotlin {
             kotlin.srcDirs("src/main/kotlin", "src/port/common/kotlin")
             dependencies { implementation(project(":engine")) }
         }
-        jvmMain { kotlin.srcDir("src/port/jvm/kotlin") }
+        jvmMain {
+            kotlin.srcDir("src/port/jvm/kotlin")
+            // The pairing's models. On iOS the app's bundle has the same folder (iosApp/project.yml).
+            resources.srcDir("src/main/resources")
+        }
         appleMain { kotlin.srcDir("src/port/apple/kotlin") }
         commonTest { dependencies { implementation(kotlin("test")) } }
-        jvmTest { kotlin.srcDir("src/test/kotlin"); dependencies { implementation("junit:junit:4.13.2") } }
+        jvmTest { kotlin.srcDir("src/test/kotlin"); resources.srcDir("src/test/resources"); dependencies { implementation("junit:junit:4.13.2") } }
     }
 }
 
@@ -22,6 +26,8 @@ kotlin {
 tasks.withType<Test>().configureEach {
     systemProperty("user.language", "en")
     systemProperty("user.country", "US")
+    // A class to a process, some side by side, as the app's: the pairing's take minutes.
+    maxParallelForks = 3
 }
 
 // Kotlin/Native tests of iOS run on Kotlin's default simulator, or on the one named by

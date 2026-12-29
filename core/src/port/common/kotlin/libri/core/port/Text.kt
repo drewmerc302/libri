@@ -83,6 +83,9 @@ expect abstract class ByteBuffer {
     fun order(order: ByteOrder): ByteBuffer
     /** A view of the rest of the buffer as 16-bit samples, in the buffer's order; its position is its own. */
     abstract fun asShortBuffer(): ShortBuffer
+    /** The next four bytes, in the buffer's order. */
+    abstract fun getInt(): Int
+    abstract fun getFloat(): Float
 }
 
 /** ByteBuffer.allocate and ByteBuffer.wrap. */
@@ -131,6 +134,7 @@ fun Charset.newDecoder(): CharsetDecoder = CharsetDecoder(this)
 /** java.io.OutputStream; the JDK's own on the JVM. */
 expect abstract class OutputStream() : Closeable {
     abstract fun write(b: Int)
+    open fun write(bytes: ByteArray)
     open fun write(bytes: ByteArray, offset: Int, length: Int)
     open fun flush()
     override fun close()
@@ -195,3 +199,15 @@ expect class BigDecimal {
 
 /** A map in the keys' natural order; the calls core makes on it come from MutableMap. */
 expect class TreeMap<K, V>() : MutableMap<K, V>
+
+// ---- java.util.concurrent.ConcurrentHashMap.newKeySet ----
+
+/** A set any thread may add to and ask. */
+class ConcurrentSet<E> : AbstractMutableSet<E>() {
+    private val map = libri.engine.port.ConcurrentHashMap<E, Boolean>()
+    override val size: Int get() = map.size
+    override fun contains(element: E): Boolean = map.containsKey(element)
+    override fun add(element: E): Boolean = map.putIfAbsent(element, true) == null
+    override fun remove(element: E): Boolean = map.remove(element) != null
+    override fun iterator(): MutableIterator<E> = map.keys.iterator()
+}

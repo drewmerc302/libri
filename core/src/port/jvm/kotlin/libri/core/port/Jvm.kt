@@ -178,3 +178,19 @@ actual fun wordSegments(text: String, each: (start: Int, end: Int) -> Unit) {
         end = breaks.next()
     }
 }
+
+// ---- Streams, tasks, and core's own files: the JDK's ----
+
+actual typealias InputStream = java.io.InputStream
+actual typealias BufferedInputStream = java.io.BufferedInputStream
+actual typealias BufferedOutputStream = java.io.BufferedOutputStream
+actual typealias DataInputStream = java.io.DataInputStream
+actual typealias DataOutputStream = java.io.DataOutputStream
+actual typealias GZIPInputStream = java.util.zip.GZIPInputStream
+actual typealias GZIPOutputStream = java.util.zip.GZIPOutputStream
+actual typealias EOFException = java.io.EOFException
+actual typealias Callable<V> = java.util.concurrent.Callable<V>
+actual typealias FutureTask<V> = java.util.concurrent.FutureTask<V>
+actual typealias ExecutionException = java.util.concurrent.ExecutionException
+
+actual fun coreResource(path: String): InputStream? = BigDecimal::class.java.getResourceAsStream(path)

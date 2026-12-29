@@ -14,6 +14,8 @@ import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSUserDomainMask
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIDevice
 
 abstract class Context {
@@ -81,12 +83,33 @@ abstract class Context {
             .putExtra(android.os.BatteryManager.EXTRA_STATUS, if (full) 5 else if (charging) 2 else 3)
     }
 
-    open fun unregisterReceiver(receiver: BroadcastReceiver) {}
+    /** As above, and a receiver of the charger's coming and going (BatteryManager.ACTION_CHARGING, ACTION_DISCHARGING) is told of each, on the main thread. */
+    open fun registerReceiver(receiver: BroadcastReceiver?, filter: IntentFilter?, flags: Int): Intent? {
+        if (receiver == null || filter == null) return registerReceiver(receiver, filter)
+        val battery = android.os.BatteryManager.Shared.instance
+        if (filter.hasAction(android.os.BatteryManager.ACTION_CHARGING) || filter.hasAction(android.os.BatteryManager.ACTION_DISCHARGING)) {
+            // Notified only while the battery is watched, which asking after it begins.
+            battery.isCharging
+            val held = NSNotificationCenter.defaultCenter.addObserverForName(platform.UIKit.UIDeviceBatteryStateDidChangeNotification, null, NSOperationQueue.mainQueue) {
+                val action = if (battery.isCharging) android.os.BatteryManager.ACTION_CHARGING else android.os.BatteryManager.ACTION_DISCHARGING
+                if (filter.hasAction(action)) receiver.onReceive(this, Intent(action))
+            }
+            libri.engine.port.synchronized(receivers) { receivers.put(receiver, held) }?.let { NSNotificationCenter.defaultCenter.removeObserver(it) }
+        }
+        return registerReceiver(receiver, filter)
+    }
+
+    open fun unregisterReceiver(receiver: BroadcastReceiver) {
+        libri.engine.port.synchronized(receivers) { receivers.remove(receiver) }?.let { NSNotificationCenter.defaultCenter.removeObserver(it) }
+    }
 
     private fun directory(kind: ULong): String =
         (NSSearchPathForDirectoriesInDomains(kind, NSUserDomainMask, true).firstOrNull() as? String) ?: "."
 
     companion object {
+        private val receivers = HashMap<BroadcastReceiver, Any>()
+        const val RECEIVER_EXPORTED = 2
+        const val RECEIVER_NOT_EXPORTED = 4
         const val MODE_PRIVATE = 0
         const val INPUT_METHOD_SERVICE = "input_method"
         const val CLIPBOARD_SERVICE = "clipboard"

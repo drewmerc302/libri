@@ -9,6 +9,9 @@ object R {
     object id {
         const val content = 0x01020002
         const val closeButton = 0x01020027
+        const val button1 = 0x01020019
+        const val button2 = 0x0102001a
+        const val button3 = 0x0102001b
         const val accessibilityActionScrollUp = 0x01020038
         const val accessibilityActionScrollLeft = 0x01020039
         const val accessibilityActionScrollDown = 0x0102003a

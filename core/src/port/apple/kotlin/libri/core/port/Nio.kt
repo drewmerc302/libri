@@ -37,10 +37,23 @@ actual abstract class ByteBuffer internal constructor(internal val bytes: ByteAr
     internal fun advance(count: Int) { position += count }
 
     actual abstract fun asShortBuffer(): ShortBuffer
+    actual abstract fun getInt(): Int
+    actual abstract fun getFloat(): Float
 }
 
 private class ArrayByteBuffer(bytes: ByteArray, position: Int, limit: Int) : ByteBuffer(bytes, position, limit) {
     override fun asShortBuffer(): ShortBuffer = ArrayShortBuffer(bytes, position(), remaining() / 2, isLittleEndian())
+
+    override fun getInt(): Int {
+        if (remaining() < 4) throw IndexOutOfBoundsException("BufferUnderflow")
+        val at = position()
+        advance(4)
+        fun byte(i: Int) = bytes[at + i].toInt() and 0xFF
+        return if (isLittleEndian()) byte(0) or (byte(1) shl 8) or (byte(2) shl 16) or (byte(3) shl 24)
+            else (byte(0) shl 24) or (byte(1) shl 16) or (byte(2) shl 8) or byte(3)
+    }
+
+    override fun getFloat(): Float = Float.fromBits(getInt())
 }
 
 actual object ByteBuffers {
@@ -95,6 +108,7 @@ actual abstract class FileChannel : Closeable {
 
 actual abstract class OutputStream actual constructor() : Closeable {
     actual abstract fun write(b: Int)
+    actual open fun write(bytes: ByteArray) = write(bytes, 0, bytes.size)
     actual open fun write(bytes: ByteArray, offset: Int, length: Int) {
         for (i in offset until offset + length) write(bytes[i].toInt())
     }

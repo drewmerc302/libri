@@ -71,13 +71,19 @@ class PcmDecoder {
         asset(key, url).tracksWithMediaType(AVMediaTypeAudio).filterIsInstance<AVAssetTrack>()
 
     /** The sound type of the file's audio track, as Android names it ("audio/mpeg"). */
-    fun mimeOf(key: String, url: NSURL): String {
-        val track = tracks(key, url).firstOrNull() ?: return ""
-        val desc = track.formatDescriptions.firstOrNull() ?: return ""
+    fun mimeOf(key: String, url: NSURL): String = tracks(key, url).firstOrNull()?.let { kindOf(it).first } ?: ""
+
+    /** That type and the track's channels. Throws [NoAudioTrack]. */
+    fun kindOf(key: String, url: NSURL): Pair<String, Int> =
+        kindOf(tracks(key, url).firstOrNull() ?: throw NoAudioTrack(asset(key, url).tracks.size))
+
+    private fun kindOf(track: AVAssetTrack): Pair<String, Int> {
+        val desc = track.formatDescriptions.firstOrNull() ?: return "" to 0
         // The array holds Core Foundation objects, which Kotlin sees as plain Objective-C ones: bridged back to a reference.
-        val retained = platform.Foundation.CFBridgingRetain(desc) ?: return ""
+        val retained = platform.Foundation.CFBridgingRetain(desc) ?: return "" to 0
         try {
-            return mimeFor(CMFormatDescriptionGetMediaSubType(retained.reinterpret()))
+            val channels = CMAudioFormatDescriptionGetStreamBasicDescription(retained.reinterpret())?.pointed?.mChannelsPerFrame?.toInt() ?: 0
+            return mimeFor(CMFormatDescriptionGetMediaSubType(retained.reinterpret())) to channels
         } finally {
             CFRelease(retained)
         }

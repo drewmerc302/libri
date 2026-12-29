@@ -1,0 +1,45 @@
+compilerOpts = -O3
+---
+/* The pairing's inner loops: Android's own C files as they are, on the jni.h beside this file. Each call takes the arrays'
+   memory and lengths and answers what went wrong: 0 nothing, 1 past an array's end, 2 out of memory. */
+#include "bead_rows.c"
+#undef TAKE
+#undef GIVE
+/* Both files name their constants; no name here is used past its own file. */
+#define KINDS HEARING_KINDS
+#include "hearing.c"
+#undef KINDS
+
+#define ENV JNIEnv env = &libri_env; libri_beads_wrong = 0
+
+static int libri_fits(const int16_t *cost, int costs, int n, const int8_t *kind, int kinds, const int16_t *pass, int passes, int half, int32_t *out, int outs) {
+    ENV;
+    LibriArray c = { (void *)cost, costs }, k = { (void *)kind, kinds }, p = { (void *)pass, passes }, o = { out, outs };
+    Java_libri_app_audio_FastRows_fits(&env, 0, &c, n, &k, &p, half, &o);
+    return libri_beads_wrong;
+}
+
+static int libri_lay(const int16_t *cost, int costs, int n, const int8_t *kind, int kinds, const int16_t *pass, int passes, int half, const int32_t *pieces, int count, int32_t *out, int outs) {
+    ENV;
+    LibriArray c = { (void *)cost, costs }, k = { (void *)kind, kinds }, p = { (void *)pass, passes }, w = { (void *)pieces, count }, o = { out, outs };
+    Java_libri_app_audio_FastRows_lay(&env, 0, &c, n, &k, &p, half, &w, &o);
+    return libri_beads_wrong;
+}
+
+static void libri_bands(const int16_t *x, int a, int b, const float *weights, const int32_t *from, const int32_t *to, float *out) {
+    ENV;
+    LibriArray s = { (void *)x, 0 }, w = { (void *)weights, 0 }, f = { (void *)from, 0 }, t = { (void *)to, 0 }, o = { out, 0 };
+    Java_libri_app_audio_FastHearing_bands(&env, 0, &s, a, b, &w, &f, &t, &o);
+}
+
+static void libri_even(float *e, int n, int band, double floor, int round) {
+    ENV;
+    LibriArray a = { e, 0 };
+    Java_libri_app_audio_FastHearing_even(&env, 0, &a, n, band, floor, round);
+}
+
+static void libri_model(const float *g, int n, int from, int a, int b, const float *m, const int32_t *sizes, int count, int8_t *out) {
+    ENV;
+    LibriArray i = { (void *)g, 0 }, w = { (void *)m, 0 }, s = { (void *)sizes, count }, o = { out, 0 };
+    Java_libri_app_audio_FastHearing_model(&env, 0, &i, n, from, a, b, &w, &s, &o);
+}

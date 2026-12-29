@@ -127,8 +127,9 @@ val generateLibriR = tasks.register<GenerateLibriR>("generateLibriR") {
 val androidOnly = listOf(
     "platform/AndroidFiles.kt", "platform/AndroidSystem.kt", "platform/Device.kt", "platform/HttpFetch.kt", "platform/Hyphens.kt",
     "platform/OfflineVoice.kt", "platform/AudioDecode.kt", "platform/PdfDoc.kt", "platform/ShareProvider.kt", "platform/Translation.kt",
+    "platform/PacketDecode.kt", "platform/PieceDecode.kt", "platform/SoundFiles.kt", "platform/SoundSink.kt",
     "store/SqlStorage.kt", "store/Made.kt",
-    "audio/AndroidAudio.kt", "audio/PlaybackService.kt", "audio/AudioFacts.kt",
+    "audio/AndroidAudio.kt", "audio/PlaybackService.kt", "audio/AudioFacts.kt", "audio/FastHearing.kt", "audio/FastRows.kt",
 )
 
 kotlin {
@@ -141,6 +142,15 @@ kotlin {
         it.compilations.getByName("main").cinterops.create("sqlite3") {
             definitionFile.set(project.file("src/nativeInterop/cinterop/sqlite3.def"))
             packageName("libri.ios.sqlite")
+        }
+        // The pairing's inner loops: the app's own C files (app/src/main/cpp), unchanged, on a jni.h of plain memory.
+        it.compilations.getByName("main").cinterops.create("beads") {
+            definitionFile.set(project.file("src/nativeInterop/cinterop/beads.def"))
+            packageName("libri.ios.beads")
+            val c = rootProject.file("app/src/main/cpp")
+            includeDirs(project.file("src/nativeInterop/cinterop/beads"), c)
+            // Named here so a change to them builds the interop anew.
+            headers(project.file("src/nativeInterop/cinterop/beads/jni.h"))
         }
     }
     sourceSets {

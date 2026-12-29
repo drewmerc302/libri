@@ -67,7 +67,7 @@ class SyncTextTest {
         assertEquals(20.0, kept.places.single().t, 0.0)
         pairs.places("a2", listOf(Known.Place(1.0, 2.0), Known.Place(3.0, 4.0)))
         assertEquals(2, pairs.of("a2")!!.places.size)
-        pairs.relinked("b1", "b9")
+        pairs.relinked("b1", "b1-2048-77", "b9", "b9-2048-77")
         assertEquals("a2", pairs.forBook("b9")!!.audioId)
         pairs.removed(null, "a2")
         assertNull(pairs.forBook("b9"))
@@ -82,7 +82,7 @@ class SyncTextTest {
         pairs.save(Pairing("a1", "b1", 1L, 1.1, "v", "en", 14.5, listOf(Known.Place(10.0, 20.0)), listOf(100), "b1-k", "a", map))
         assertArrayEquals(map, pairs.of("a1")!!.voiceMap, 0f)
         pairs.places("a1", listOf(Known.Place(1.0, 2.0), Known.Place(3.0, 4.0)))
-        pairs.relinked("b1", "b2")
+        pairs.relinked("b1", "b1-k", "b2", "b2-k")
         assertArrayEquals(map, pairs.forBook("b2")!!.voiceMap, 0f)
         pairs.save(Pairing("a2", "b3", 1L, 1.0, "v", "en", 14.5, listOf(Known.Place(10.0, 20.0)), listOf(100), "b3", "a"))
         assertNull(pairs.of("a2")!!.voiceMap)
@@ -117,7 +117,7 @@ class SyncTextTest {
         assertEquals(2, pairs.list().size)
 
         pairs.save(answer(200L))
-        pairs.relinked("b1", "b9")
+        pairs.relinked("b1", "b1-2048-77", "b9", "b9-2048-77")
         assertTrue(pairs.ended(200L, end(230L)))
         assertEquals("the renamed book's id kept", "a1", pairs.forBook("b9")!!.audioId)
         assertEquals("and its key", "b9-2048-77", pairs.forBook("b9")!!.bookKey)
@@ -134,6 +134,32 @@ class SyncTextTest {
         assertFalse("made anew since the answer: not written over", pairs.ended(400L, end(430L)))
         assertEquals(450L, pairs.of("a1")!!.made)
         assertEquals(3, pairs.of("a1")!!.places.size)
+    }
+
+    // A pair by the voice from before the sound was tried first is offered to be paired again, until the sound was tried and
+    // could not place the book; whatever else changes in the pair, that is remembered. One by the sound is never offered.
+    @Test fun aPairByTheVoiceIsOlderUntilTheSoundWasTried() {
+        val storage = MemoryStorage()
+        val pairs = Pairings(storage)
+        fun pair(audio: String, made: Long, voice: String = "en-us-x-voice", mapped: Boolean = false, tried: Boolean = false) =
+            Pairing(audio, "b$audio", made, 1.0, voice, "en", 14.5, emptyList(), listOf(100, 200), "b$audio-1", "k", mapped = mapped, soundTried = tried)
+        pairs.save(pair("a1", 1L))
+        pairs.save(pair("a2", 2L, voice = "", mapped = true))
+        pairs.save(pair("a3", 3L, tried = true))
+        assertEquals(listOf(true, false, false), listOf("a1", "a2", "a3").map { pairs.of(it)!!.older })
+        pairs.soundTried("a1", 9L)
+        assertTrue("another pairing's by now", pairs.of("a1")!!.older)
+        pairs.soundTried("a1", 1L)
+        pairs.places("a1", listOf(Known.Place(10.0, 20.0)))
+        pairs.healed(pairs.of("a1")!!.withLengths("k2", listOf(5L)))
+        pairs.relinked("ba1", "ba1-1", "b9", "b9-1")
+        val kept = Pairings(storage).forBook("b9")!!
+        assertFalse(kept.older)
+        assertEquals("the rest of it as it was", listOf("en-us-x-voice", "k2", 1), listOf(kept.voice, kept.audioKey, kept.places.size))
+        assertTrue(pairs.ended(3L, pair("a3", 4L, tried = true)))
+        assertFalse(pairs.of("a3")!!.older)
+        pairs.save(pair("a1", 5L))
+        assertTrue("paired anew", pairs.of("a1")!!.older)
     }
 
     // The band number a voice's last pair was kept with outlives the pair, by the voice's name: the next pairing with that
@@ -179,11 +205,18 @@ class SyncTextTest {
     }
 
     // A book renamed or moved gets a new id, and its file key (BookRecord.fileKey: id, size, time) with it: the pair's key
-    // follows, so a jump does not ask to match again; a file also changed in size or time still does.
+    // follows, so a jump does not ask to match again.
     @Test fun aRenamedBookKeepsAPairItCanUse() {
         val pairs = Pairings(MemoryStorage())
         pairs.save(Pairing("a1", "b1", 1L, 1.1, "en-us-x-voice", "en", 14.5, listOf(Known.Place(10.0, 20.0)), listOf(100, 200), "b1-2048-77", "a"))
-        pairs.relinked("b1", "b9")
-        assertEquals("b9-2048-77", pairs.forBook("b9")!!.bookKey)
+        // The mover gave the file a new time: the library knows it is the same one.
+        pairs.relinked("b1", "b1-2048-77", "b9", "b9-2048-99")
+        assertEquals("b9-2048-99", pairs.forBook("b9")!!.bookKey)
+        // Come loose before the move: still loose after it.
+        pairs.relinked("b9", "b9-3000-5", "b4", "b4-3000-6")
+        assertEquals("b4-2048-99", pairs.forBook("b4")!!.bookKey)
+        // The same text written anew.
+        pairs.sameText(pairs.forBook("b4")!!, "b4-3000-6")
+        assertEquals("b4-3000-6", pairs.forBook("b4")!!.bookKey)
     }
 }

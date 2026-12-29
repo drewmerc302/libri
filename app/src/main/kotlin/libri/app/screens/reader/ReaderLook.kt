@@ -54,7 +54,7 @@ internal fun ReaderScreen.paint() {
     bars.repaint()
     // A still (e-ink) screen gets no turn animation, whatever is chosen, unless the platform keeps turns moving.
     page.turnStyle = if (s.stillScreen && !Device.stillTurnsMove) TurnAnimation.NONE else s.turnAnimation
-    // Page direction: right to left turns forward with a swipe to the right, slides and curls from the left, and swaps the sides' taps.
+    // Reading direction: right to left turns forward with a swipe to the right, slides and curls from the left, and swaps the sides' taps.
     val rtl = s.pageDirection == PageDirection.RTL
     page.rightToLeft = rtl
     page.gestures?.rightToLeft = rtl
@@ -100,6 +100,7 @@ private fun mix(a: Int, b: Int, share: Double): Int {
  * follow the paper, or the app's palette while the bars are up.
  */
 internal fun ReaderScreen.phoneBars() {
+    if (!onTop) return
     val s = app.settings
     val pageDark = themeOf(s).dark
     val onFrames = if (bars.shown) !app.palette.dark else !pageDark

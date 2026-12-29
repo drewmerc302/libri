@@ -70,6 +70,7 @@ class AndroidAudio internal constructor(
     })
 
     init {
+        PlaybackService.instance = this
         core.onChanged = { afterCommand() }
         core.onFailure = { id, index, notThere, unsupported -> troubled(id, index, notThere, unsupported) }
         val center = NSNotificationCenter.defaultCenter
@@ -170,6 +171,12 @@ class AndroidAudio internal constructor(
     override fun rememberSpeed(audiobookId: String, speed: Float) = core.rememberSpeed(audiobookId, speed)
 
     override fun forget(audiobookId: String) = onMain { core.forget(audiobookId) }
+
+    /** The audiobook the player holds, any thread. */
+    val bookId: String? get() = core.request?.id
+
+    /** An audiobook has more files: its saved place goes with its own file. Any thread. */
+    fun moved(audiobookId: String, to: (Int) -> Int) = core.moved(audiobookId, to)
 
     /** The time heard since the last ask, by day, hour and audiobook. */
     override fun takeHeard(): List<HeardTime> = core.takeHeard(NSThread.isMainThread)

@@ -9,34 +9,28 @@
 /* Begin PBXBuildFile section */
 		03A4BDFBEA7EFDFE055A8D3C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A145883DCFFA39CFC4956D8D /* Assets.xcassets */; };
 		1FC44FA0107EB964C1EB3F7E /* TranslationBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D925312F1A86DAA4D838E075 /* TranslationBridge.swift */; };
-		75940CF1AA20214213EC42CA /* assets in Resources */ = {isa = PBXBuildFile; fileRef = DD28575EA13E67B4D67F9DBE /* assets */; };
+		29EC4DC57F0E83E23647F465 /* core in Resources */ = {isa = PBXBuildFile; fileRef = 4B2698C1867E8AFE864F5012 /* core */; };
 		8418AB78731F34525AE41C61 /* LibriApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E69431A8934C37A430BB8DF /* LibriApp.swift */; };
+		D43218B0EAF05BFB69A9093B /* assets in Resources */ = {isa = PBXBuildFile; fileRef = 3E7708BDE5B72DDBC2525F05 /* assets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		1290D7EE67975CEB5724B7BE /* Libri.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Libri.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3E7708BDE5B72DDBC2525F05 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; name = assets; path = ../app/src/main/assets; sourceTree = SOURCE_ROOT; };
+		4B2698C1867E8AFE864F5012 /* core */ = {isa = PBXFileReference; lastKnownFileType = folder; name = core; path = ../core/src/main/resources/libri/core; sourceTree = SOURCE_ROOT; };
 		8E69431A8934C37A430BB8DF /* LibriApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibriApp.swift; sourceTree = "<group>"; };
+		989849A55502A47E8593A37B /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		9CE6DD8DB22BF417B4399729 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		A145883DCFFA39CFC4956D8D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D925312F1A86DAA4D838E075 /* TranslationBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationBridge.swift; sourceTree = "<group>"; };
-		DD28575EA13E67B4D67F9DBE /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; name = assets; path = ../app/src/main/assets; sourceTree = SOURCE_ROOT; };
-		E6A368A53BB47B43385EF639 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
-		084685FA2013CC1157E16D2D /* main */ = {
-			isa = PBXGroup;
-			children = (
-				DD28575EA13E67B4D67F9DBE /* assets */,
-			);
-			path = main;
-			sourceTree = "<group>";
-		};
 		0D356ECC3A7ACAD446E1BE31 = {
 			isa = PBXGroup;
 			children = (
 				1248753FC6BF535938EB735E /* Libri */,
-				A206D8FC0C53D5138DAA6CBE /* libri */,
+				F324B0F8DECCE55FCAE5EFA7 /* libri */,
 				394AE00C620EE69402892B0C /* Products */,
 			);
 			sourceTree = "<group>";
@@ -52,12 +46,20 @@
 			path = Libri;
 			sourceTree = "<group>";
 		};
-		27DC0C109CCCC2CD24906D86 /* src */ = {
+		1707E823288D8CA6BFFB9177 /* main */ = {
 			isa = PBXGroup;
 			children = (
-				084685FA2013CC1157E16D2D /* main */,
+				49F37E233601FFC4B9FAA129 /* resources */,
 			);
-			path = src;
+			path = main;
+			sourceTree = "<group>";
+		};
+		1EF609095B45E3E5F1B890D8 /* core */ = {
+			isa = PBXGroup;
+			children = (
+				DF144E95101A7076705FBDBC /* src */,
+			);
+			path = core;
 			sourceTree = "<group>";
 		};
 		394AE00C620EE69402892B0C /* Products */ = {
@@ -68,30 +70,71 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		9D575844039D7945F61C305F /* app */ = {
+		49F37E233601FFC4B9FAA129 /* resources */ = {
 			isa = PBXGroup;
 			children = (
-				27DC0C109CCCC2CD24906D86 /* src */,
+				B41E6A720D14151E5C5EC145 /* libri */,
+			);
+			path = resources;
+			sourceTree = "<group>";
+		};
+		4F94F4DE229667C4C4596313 /* iosApp */ = {
+			isa = PBXGroup;
+			children = (
+				989849A55502A47E8593A37B /* Signing.xcconfig */,
+			);
+			path = iosApp;
+			sourceTree = "<group>";
+		};
+		B41E6A720D14151E5C5EC145 /* libri */ = {
+			isa = PBXGroup;
+			children = (
+				4B2698C1867E8AFE864F5012 /* core */,
+			);
+			path = libri;
+			sourceTree = "<group>";
+		};
+		D5B4F3D51E04659C447FE6CE /* app */ = {
+			isa = PBXGroup;
+			children = (
+				E999C5CA5D999777664A624B /* src */,
 			);
 			path = app;
 			sourceTree = "<group>";
 		};
-		A206D8FC0C53D5138DAA6CBE /* libri */ = {
+		DF144E95101A7076705FBDBC /* src */ = {
 			isa = PBXGroup;
 			children = (
-				9D575844039D7945F61C305F /* app */,
-				FA6799BB32D2225DE7ED9D0B /* iosApp */,
+				1707E823288D8CA6BFFB9177 /* main */,
+			);
+			path = src;
+			sourceTree = "<group>";
+		};
+		E999C5CA5D999777664A624B /* src */ = {
+			isa = PBXGroup;
+			children = (
+				F6188AEE222176EE21EC712B /* main */,
+			);
+			path = src;
+			sourceTree = "<group>";
+		};
+		F324B0F8DECCE55FCAE5EFA7 /* libri */ = {
+			isa = PBXGroup;
+			children = (
+				D5B4F3D51E04659C447FE6CE /* app */,
+				1EF609095B45E3E5F1B890D8 /* core */,
+				4F94F4DE229667C4C4596313 /* iosApp */,
 			);
 			name = libri;
 			path = ..;
 			sourceTree = "<group>";
 		};
-		FA6799BB32D2225DE7ED9D0B /* iosApp */ = {
+		F6188AEE222176EE21EC712B /* main */ = {
 			isa = PBXGroup;
 			children = (
-				E6A368A53BB47B43385EF639 /* Signing.xcconfig */,
+				3E7708BDE5B72DDBC2525F05 /* assets */,
 			);
-			path = iosApp;
+			path = main;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -156,7 +199,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				03A4BDFBEA7EFDFE055A8D3C /* Assets.xcassets in Resources */,
-				75940CF1AA20214213EC42CA /* assets in Resources */,
+				D43218B0EAF05BFB69A9093B /* assets in Resources */,
+				29EC4DC57F0E83E23647F465 /* core in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -263,7 +307,7 @@
 		};
 		4BADC4DE99CBAB7A7DD9D469 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = E6A368A53BB47B43385EF639 /* Signing.xcconfig */;
+			baseConfigurationReference = 989849A55502A47E8593A37B /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -346,7 +390,7 @@
 		};
 		FBEEEA014A3624706B21A6D2 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = E6A368A53BB47B43385EF639 /* Signing.xcconfig */;
+			baseConfigurationReference = 989849A55502A47E8593A37B /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";

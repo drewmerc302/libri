@@ -59,6 +59,8 @@ object DroidServices {
         Context.ACTIVITY_SERVICE -> ActivityManager.shared()
         Context.INPUT_METHOD_SERVICE -> InputMethodManager.shared()
         Context.ACCESSIBILITY_SERVICE -> AccessibilityManager.shared()
+        Context.BATTERY_SERVICE -> android.os.BatteryManager.Shared.instance
+        Context.POWER_SERVICE -> android.os.PowerManager.instance
         else -> null
     }
 
@@ -69,6 +71,8 @@ object DroidServices {
             ActivityManager::class -> ActivityManager.shared()
             InputMethodManager::class -> InputMethodManager.shared()
             AccessibilityManager::class -> AccessibilityManager.shared()
+            android.os.BatteryManager::class -> android.os.BatteryManager.Shared.instance
+            android.os.PowerManager::class -> android.os.PowerManager.instance
             else -> null
         }
         // Android returns null for a service it lacks; the app's code treats the result as present, so say what is missing.

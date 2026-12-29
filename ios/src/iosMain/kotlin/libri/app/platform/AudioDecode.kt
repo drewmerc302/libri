@@ -1,7 +1,6 @@
 package libri.app.platform
 
 import android.content.Context
-import android.os.SystemClock
 import libri.core.audio.pieces
 import libri.ios.platform.Addresses
 import libri.ios.platform.NoAudioTrack
@@ -21,32 +20,35 @@ class AudioDecode(private val context: Context) {
 
     private val decoder = PcmDecoder()
 
-    /** Whether each file read is an MP3, by its address (found once, from its sound track's type). */
-    private val mp3 = HashMap<String, Boolean>()
+    /** Each file's kind of sound, its type and channels, by its address: found once. */
+    private val kinds = HashMap<String, Pair<String, Int>>()
 
     private fun urlOf(uri: String): NSURL {
         val path = Addresses.pathOf(uri) ?: throw NoSound(0)
         return NSURL.fileURLWithPath(path)
     }
 
+    /** The kind of sound in the file: its type and its channels. Throws [NoSound]. */
+    fun kind(uri: String): Pair<String, Int> {
+        synchronized(kinds) { kinds[uri]?.let { return it } }
+        val found = try { decoder.kindOf(uri, urlOf(uri)) } catch (e: NoAudioTrack) { throw NoSound(e.tracks) }
+        synchronized(kinds) { kinds[uri] = found }
+        return found
+    }
+
     /**
      * An MP3 is decoded in one piece: its seeks land only near the second asked at a varying bitrate, so pieces begun at
      * seeks of their own would not join.
      */
-    private fun isMp3(uri: String): Boolean {
-        synchronized(mp3) { mp3[uri]?.let { return it } }
-        val found = decoder.mimeOf(uri, urlOf(uri)) == "audio/mpeg"
-        synchronized(mp3) { mp3[uri] = found }
-        return found
-    }
+    private fun isMp3(uri: String): Boolean = kind(uri).first == "audio/mpeg"
 
     /** Lets go of the assets kept open: call when the decoding is over (a pairing, a jump, a check). */
     fun close() {
         decoder.close()
     }
 
-    /** What one file gave: samples written, the slowest seek, the whole time, its format, and whether a second extractor read it (never here). */
-    class Part(val samples: Int, val seekMs: Long, val tookMs: Long, val mime: String, val sampleRate: Int, val channels: Int, val media3: Boolean)
+    /** What one file gave: samples written, the slowest seek, its format, and whether a second extractor read it (never here). */
+    class Part(val samples: Int, val seekMs: Long, val mime: String, val sampleRate: Int, val channels: Int, val media3: Boolean)
 
     /**
      * Decodes the file at `uri` from `fromS` seconds into `into` from index `at` until `until` or the file's end, in `pieces`
@@ -54,7 +56,6 @@ class AudioDecode(private val context: Context) {
      * throws for one it cannot decode.
      */
     fun decode(uri: String, fromS: Double, into: ShortArray, at: Int, until: Int = into.size, pieces: Int = 1, stop: () -> Boolean = { false }): Part {
-        val start = SystemClock.elapsedRealtime()
         val url = urlOf(uri)
         if (!decoder.hasSound(uri, url)) throw NoSound(0)
         val cut = pieces(at, until, if (isMp3(uri)) 1 else pieces)
@@ -74,8 +75,8 @@ class AudioDecode(private val context: Context) {
         for (t in threads) t.join()
         failure[0]?.let { throw handed(it) }
         val done = results.filterNotNull()
-        val first = done.firstOrNull() ?: return Part(0, 0L, SystemClock.elapsedRealtime() - start, "", 0, 0, false)
-        return Part(done.sumOf { it.samples }, done.maxOf { it.seekMs }, SystemClock.elapsedRealtime() - start, first.mime, first.rate, first.channels, false)
+        val first = done.firstOrNull() ?: return Part(0, 0L, "", 0, 0, false)
+        return Part(done.sumOf { it.samples }, done.maxOf { it.seekMs }, first.mime, first.rate, first.channels, false)
     }
 
     /** What a decoding threw, handed to its caller: a missing sound as [NoSound], an exception or out of memory as it is, any other error in an exception. */

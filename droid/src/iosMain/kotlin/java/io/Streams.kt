@@ -12,22 +12,8 @@ typealias Closeable = libri.engine.port.Closeable
 
 open class FileNotFoundException(message: String? = null) : IOException(message)
 
-abstract class InputStream : Closeable {
-    abstract fun read(): Int
-
-    open fun read(b: ByteArray): Int = read(b, 0, b.size)
-
-    open fun read(b: ByteArray, off: Int, len: Int): Int {
-        if (len == 0) return 0
-        var n = 0
-        while (n < len) {
-            val c = read()
-            if (c < 0) break
-            b[off + n] = c.toByte()
-            n++
-        }
-        return if (n == 0) -1 else n
-    }
+/** java.io.InputStream, as a subclass of core's (the JDK's own on the JVM), so what the app opens can be read by core. */
+abstract class InputStream : libri.core.port.InputStream(), Closeable {
 
     open fun available(): Int = 0
     open fun skip(n: Long): Long {
@@ -73,7 +59,6 @@ class ByteArrayInputStream(private val buf: ByteArray, private var pos: Int = 0,
  */
 abstract class OutputStream : libri.core.port.OutputStream(), Closeable {
     abstract override fun write(b: Int)
-    open fun write(b: ByteArray) = write(b, 0, b.size)
     override fun write(bytes: ByteArray, offset: Int, length: Int) {
         for (i in 0 until length) write(bytes[offset + i].toInt())
     }
@@ -132,3 +117,11 @@ class PrintWriter(private val out: Writer) : Writer() {
     override fun flush() = out.flush()
     override fun close() = out.close()
 }
+
+// Core's own, on any of its streams.
+typealias DataInputStream = libri.core.port.DataInputStream
+typealias DataOutputStream = libri.core.port.DataOutputStream
+typealias BufferedInputStream = libri.core.port.BufferedInputStream
+typealias BufferedOutputStream = libri.core.port.BufferedOutputStream
+typealias EOFException = libri.core.port.EOFException
+typealias RandomAccessFile = libri.core.port.RandomAccessFile

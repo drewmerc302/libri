@@ -209,7 +209,7 @@ class AndroidSystem(private val activity: () -> Activity?) : SystemControls {
      * change from it read as a key (louder is up), and the slider of a hidden MPVolumeView puts it back after each press.
      * Silent, but the volume HUD still shows, and a headphone remote's volume buttons count as keys too.
      */
-    override fun volumeKeys(handler: ((up: Boolean) -> Unit)?) {
+    override fun volumeKeys(handler: ((up: Boolean) -> Boolean)?) {
         stopVolumeKeys()
         if (handler == null) return
         val session = AVAudioSession.sharedInstance()

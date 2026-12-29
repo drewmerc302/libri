@@ -9,9 +9,6 @@ import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
 import libri.core.platform.ChapterMark
 import libri.core.platform.FileRef
-import libri.core.platform.Files
-import libri.core.platform.FolderRef
-import libri.core.port.ByteBuffers
 import platform.AVFoundation.AVMetadataCommonKeyAlbumName
 import platform.AVFoundation.AVMetadataCommonKeyArtist
 import platform.AVFoundation.AVMetadataCommonKeyArtwork
@@ -33,33 +30,15 @@ import platform.posix.memcpy
 
 /**
  * What an audio file says of itself through AVFoundation (AVURLAsset), for what core's readers (Id3, Mp4) do not give:
- * each file's length, and the picture inside a FLAC or Ogg file; or a picture beside a folder audiobook's files. Every
+ * each file's length, and the picture inside a FLAC or Ogg file. Every
  * call blocks: never on the main thread. Same class and members as the Android one (MediaMetadataRetriever there).
  */
-class AudioFacts(@Suppress("unused") private val context: Context, private val files: Files) {
+class AudioFacts(@Suppress("unused") private val context: Context) {
     /** A file's length in ms, or -1 when the phone cannot say. */
     fun durationOf(uri: String): Long = assetOf(uri)?.let { lengthOf(it) } ?: -1L
 
     /** The picture inside a file, or null. */
     fun pictureOf(file: FileRef): ByteArray? = assetOf(file.uri)?.let { pictureIn(it.commonMetadata().filterIsInstance<AVMetadataItem>()) }
-
-    /**
-     * A picture beside a folder audiobook's files: in its own folder (`dir`, "" for the picked folder's top), the one named
-     * cover, folder or front, else the only picture there. Null when there is none.
-     */
-    fun pictureNear(folder: FolderRef, dir: String): ByteArray? {
-        val pictures = files.scan(folder, PICTURE_TYPES).filter { parentOf(it.path ?: it.name) == dir }
-        if (pictures.isEmpty()) return null
-        val named = pictures.firstOrNull { p -> p.name.substringBeforeLast('.').lowercase() in PICTURE_NAMES }
-        val chosen = named ?: pictures.singleOrNull() ?: return null
-        return files.open(chosen.uri)?.use { channel ->
-            val size = channel.size()
-            if (size <= 0 || size > MAX_PICTURE_BYTES) return@use null
-            val buffer = ByteBuffers.allocate(size.toInt())
-            while (buffer.hasRemaining() && channel.read(buffer) > 0) Unit
-            buffer.array()
-        }
-    }
 
     /**
      * Not in the Android class (core's Id3 and Mp4 readers give these there): the file's tags, length, chapters (an M4B's
@@ -110,21 +89,10 @@ class AudioFacts(@Suppress("unused") private val context: Context, private val f
     private fun pictureIn(items: List<AVMetadataItem>): ByteArray? =
         items.firstOrNull { it.commonKey == AVMetadataCommonKeyArtwork }?.dataValue?.toByteArray()?.takeIf { it.isNotEmpty() }
 
-    private fun parentOf(path: String): String {
-        val slash = path.lastIndexOf('/')
-        return if (slash > 0) path.substring(0, slash) else ""
-    }
-
     private fun NSData.toByteArray(): ByteArray {
         val n = length.toInt()
         val out = ByteArray(n)
         if (n > 0) out.usePinned { memcpy(it.addressOf(0), bytes, n.toULong()) }
         return out
-    }
-
-    private companion object {
-        val PICTURE_TYPES = listOf("jpg", "jpeg", "png", "webp")
-        val PICTURE_NAMES = setOf("cover", "folder", "front", "albumart", "albumartlarge")
-        const val MAX_PICTURE_BYTES = 16L * 1024 * 1024
     }
 }

@@ -295,6 +295,12 @@ internal class PlayerCore(
         store.putString("pos:$id", "${saved.index}:${saved.positionMs}:$speed")
     }
 
+    /** An audiobook has more files: its saved place goes with its own file. Any thread, the player not holding it. */
+    fun moved(id: String, to: (Int) -> Int) {
+        val saved = savedPosition(id) ?: return
+        if (to(saved.index) != saved.index) store.putString("pos:$id", "${to(saved.index)}:${saved.positionMs}:${saved.speed}")
+    }
+
     /** The audiobook is gone from Libri: its place and its pause forgotten, and the player, holding it still, writes it no more. */
     fun forget(id: String) {
         dropBook(id)

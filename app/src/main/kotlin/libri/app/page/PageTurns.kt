@@ -14,7 +14,6 @@ import libri.app.ink.neverDarkened
 import libri.app.kit.Tokens
 import libri.app.platform.Device
 import libri.app.page.PageView.Companion.AHEAD
-import libri.app.page.PageView.Companion.TURN_MS
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -39,12 +38,15 @@ internal fun PageView.drawCurl(canvas: Canvas, c: PageCurl) {
     val content = if (scrolled) turns.shownContent else s.content
     // The flat part from the still only when it is current; the bend may use an older one.
     val stamp = if (scrolled) content else stillStamp(turning, s, inkedOf(turning), inking)
+    // While a voice reads, what is not read yet stays faint on both pages.
+    val faint = faintLeaf(turning)
     // Read right to left, the Curl's geometry is drawn mirrored (its stills are mirrored as made); live pages are not.
     if (c.hasPicture(s, content, stamp, width, height)) {
         drawPage(canvas, turning + 1, 0f, 1f)
+        drawVoiceInk(canvas, turning + 1, 0f)
         canvas.save()
         mirrorCurl(canvas)
-        c.drawFlat(canvas, s, content, stamp, width, height)
+        c.drawFlat(canvas, s, content, stamp, width, height, faint)
         canvas.restore()
     } else {
         canvas.save()
@@ -52,17 +54,19 @@ internal fun PageView.drawCurl(canvas: Canvas, c: PageCurl) {
         c.clip(canvas, false, width, height)
         mirrorCurl(canvas)
         drawPage(canvas, turning + 1, 0f, 1f)
+        drawVoiceInk(canvas, turning + 1, 0f)
         canvas.restore()
         canvas.save()
         mirrorCurl(canvas)
         c.clip(canvas, true, width, height)
         mirrorCurl(canvas)
         drawPage(canvas, turning, 0f, 1f)
+        drawVoiceInk(canvas, turning, 0f)
         canvas.restore()
     }
     canvas.save()
     mirrorCurl(canvas)
-    c.draw(canvas, s, content, width, height, pageColor(), darkPage())
+    c.draw(canvas, s, content, width, height, pageColor(), if (flat) null else paper.mesh, darkPage(), faint)
     canvas.restore()
 }
 
@@ -250,7 +254,7 @@ internal fun PageView.slideTo(direction: Int, from: Float) {
     // Forward the page leaves to the left; read right to left, to the right.
     val to = (if (rightToLeft) direction else -direction) * width.toFloat()
     val left = abs(to - from) / width.coerceAtLeast(1)
-    animate(from, to, (TURN_MS * left * turns.hurry).toLong().coerceAtLeast(60), { v -> shift = v }) { done(direction) }
+    animate(from, to, (SLIDE_MS * left * turns.hurry).toLong().coerceAtLeast(60), { v -> shift = v }) { done(direction) }
 }
 
 /**
@@ -291,6 +295,8 @@ internal fun PageView.animate(from: Float, to: Float, ms: Long, step: (Float) ->
     a.start()
 }
 
+/** A whole sheet slid across, from rest. */
+private const val SLIDE_MS = 240L
 private const val CURL_MS = 250L
 private const val CURL_BACK_MS = 190L
 /** Where a tap's Curl holds the page and how far its corner lifts, as shares of the height. */

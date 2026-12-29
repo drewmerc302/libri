@@ -44,6 +44,8 @@ class UnusedMembersTest {
         "libri.engine.port.unicode.UnicodeData.isLetterOrDigit",
         "libri.engine.port.unicode.UnicodeData.isLowerCase",
         "libri.engine.port.unicode.UnicodeData.toLowerCase",
+        // The same, for the order of right-to-left text (the JVM's is java.text.Bidi).
+        "libri.engine.port.bidi.UnicodeBidi.levels",
     )
 
     @Test fun everyMethodAndPropertyIsUsed() {

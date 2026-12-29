@@ -13,7 +13,6 @@ import platform.Foundation.NSDate
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileModificationDate
-import platform.Foundation.timeIntervalSince1970
 import libri.engine.port.IOException
 import libri.core.port.readBytes as coreReadBytes
 import libri.core.port.writeBytes as coreWriteBytes
@@ -34,11 +33,6 @@ fun File(parent: String, child: String): File = File(File(parent), child)
 
 fun File.canRead(): Boolean = exists()
 
-/** Milliseconds since 1970 of the file's last change, 0 where it does not exist. */
-fun File.lastModified(): Long {
-    val date = NSFileManager.defaultManager.attributesOfItemAtPath(getPath(), null)?.get(NSFileModificationDate) as? NSDate ?: return 0L
-    return (date.timeIntervalSince1970 * 1000.0).toLong()
-}
 /** Sets the modification time (milliseconds since 1970); false where it could not be set. */
 fun File.setLastModified(time: Long): Boolean =
     NSFileManager.defaultManager.setAttributes(mapOf<Any?, Any?>(NSFileModificationDate to NSDate.dateWithTimeIntervalSince1970(time / 1000.0)), getPath(), null)
@@ -50,8 +44,6 @@ fun File.readText(): String = coreReadBytes().decodeToString()
 fun File.writeBytes(bytes: ByteArray) = coreWriteBytes(bytes)
 fun File.writeText(text: String) = coreWriteBytes(text.encodeToByteArray())
 
-/** The files in a folder, null where it is none or cannot be read. */
-fun File.listFiles(): Array<File>? = list()?.let { names -> Array(names.size) { File(this, names[it]) } }
 fun File.listFiles(filter: (File) -> Boolean): Array<File>? = listFiles()?.filter(filter)?.toTypedArray()
 
 /** The file moved over `target`, replacing it, as renameTo on POSIX. False where it could not be. */
@@ -61,3 +53,9 @@ fun File.deleteRecursively(): Boolean {
     if (isDirectory()) listFiles()?.forEach { it.deleteRecursively() }
     return delete() || !exists()
 }
+
+/** The file's bytes as a stream; FileNotFoundException where it cannot be opened. */
+fun File.inputStream(): java.io.FileInputStream = java.io.FileInputStream(this)
+
+/** `file.inputStream().buffered()`. */
+fun libri.core.port.InputStream.buffered(): java.io.BufferedInputStream = java.io.BufferedInputStream(this)

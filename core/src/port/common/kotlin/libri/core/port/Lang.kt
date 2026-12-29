@@ -28,6 +28,8 @@ val System.err: ErrorStream get() = ErrorStream
 // ---- Math ----
 
 fun Math.floor(x: Double): Double = kotlin.math.floor(x)
+fun Math.min(a: Int, b: Int): Int = if (a <= b) a else b
+fun Math.min(a: Float, b: Float): Float = kotlin.math.min(a, b)
 fun Math.sin(x: Double): Double = kotlin.math.sin(x)
 fun Math.cos(x: Double): Double = kotlin.math.cos(x)
 fun Math.exp(x: Double): Double = kotlin.math.exp(x)

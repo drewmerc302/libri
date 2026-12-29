@@ -68,6 +68,13 @@ actual class File actual constructor(path: String) {
         if (stat(path, st.ptr) != 0) 0L else st.st_size
     }
 
+    actual fun lastModified(): Long = memScoped {
+        val st = alloc<stat>()
+        if (stat(path, st.ptr) != 0) 0L else st.st_mtimespec.tv_sec * 1000 + st.st_mtimespec.tv_nsec / 1_000_000
+    }
+
+    actual fun listFiles(): Array<File>? = list()?.let { names -> Array(names.size) { File(this, names[it]) } }
+
     actual fun list(): Array<String>? {
         if (!isDirectory()) return null
         val names = NSFileManager.defaultManager.contentsOfDirectoryAtPath(path, null) ?: return null

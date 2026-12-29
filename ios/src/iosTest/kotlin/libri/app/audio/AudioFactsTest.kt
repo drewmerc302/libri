@@ -3,6 +3,7 @@
 package libri.app.audio
 
 import android.content.DroidContext
+import libri.core.audio.NearPictures
 import libri.core.platform.FileRef
 import libri.core.platform.Files
 import libri.core.platform.FolderRef
@@ -51,8 +52,7 @@ private class FolderOfPictures(val pictures: Map<String, ByteArray>) : Files {
 }
 
 class AudioFactsTest {
-    private val none = FolderOfPictures(emptyMap())
-    private val facts = AudioFacts(DroidContext(), none)
+    private val facts = AudioFacts(DroidContext())
 
     @Test fun readsTheDurationOfAFile() {
         val uri = AudioWav.write("facts-length-${uri()}.wav", 2500)
@@ -111,13 +111,13 @@ class AudioFactsTest {
         val folder = FolderRef("f", "mem://", "Book")
         val cover = byteArrayOf(1, 2, 3, 4)
         val other = byteArrayOf(9, 9)
-        val named = AudioFacts(DroidContext(), FolderOfPictures(mapOf("Cover.jpg" to cover, "scan.png" to other)))
-        assertContentEquals(cover, named.pictureNear(folder, ""))
-        val only = AudioFacts(DroidContext(), FolderOfPictures(mapOf("art/front-page.jpg" to other)))
-        assertContentEquals(other, only.pictureNear(folder, "art"))
-        val two = AudioFacts(DroidContext(), FolderOfPictures(mapOf("a.jpg" to cover, "b.jpg" to other)))
-        assertNull(two.pictureNear(folder, ""))
-        assertNull(none.let { AudioFacts(DroidContext(), it) }.pictureNear(folder, ""))
+        val named = NearPictures(FolderOfPictures(mapOf("Cover.jpg" to cover, "scan.png" to other)))
+        assertContentEquals(cover, named.of(folder, ""))
+        val only = NearPictures(FolderOfPictures(mapOf("art/front-page.jpg" to other)))
+        assertContentEquals(other, only.of(folder, "art"))
+        val two = NearPictures(FolderOfPictures(mapOf("a.jpg" to cover, "b.jpg" to other)))
+        assertNull(two.of(folder, ""))
+        assertNull(NearPictures(FolderOfPictures(emptyMap())).of(folder, ""))
     }
 
     private fun uri(): Int = platform.Foundation.NSDate().hashCode()

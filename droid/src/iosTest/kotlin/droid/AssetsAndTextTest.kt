@@ -16,34 +16,27 @@ import kotlin.test.assertTrue
 class AssetsAndTextTest {
     private val assets by lazy { AssetManager(Repo.assets) }
 
-    private fun decode(path: String): Bitmap = assertNotNull(BitmapFactory.decodeStream(assets.open(path)), "$path did not decode")
+    /** The font files the app ships. */
+    private val FONTS = 17
 
     @Test fun assetManagerListsAndOpens() {
-        assertTrue(assets.list("papers")!!.toList().containsAll(listOf("fiber.webp", "papyrus.webp", "pique.webp", "pique-height.png")))
-        assertEquals(17, assets.list("fonts")!!.size)
-    }
-
-    @Test fun decodesFiberWebp() { val b = decode("papers/fiber.webp"); assertEquals(1024, b.width); assertEquals(1024, b.height) }
-    @Test fun decodesPapyrusWebp() { val b = decode("papers/papyrus.webp"); assertEquals(1024, b.width); assertEquals(1024, b.height) }
-    @Test fun decodesPiqueWebp() { val b = decode("papers/pique.webp"); assertEquals(1024, b.width); assertEquals(1024, b.height) }
-
-    @Test fun decodesPiqueHeightPng() {
-        val b = decode("papers/pique-height.png")
-        assertEquals(512, b.width)
-        assertEquals(512, b.height)
-        assertTrue(inked(b) > 0)
+        assertTrue(assets.list("licenses")!!.contains("OFL-Literata.txt"))
+        assertTrue(assets.open("licenses/OFL-Literata.txt").readBytes().isNotEmpty())
+        assertEquals(FONTS, assets.list("fonts")!!.size)
     }
 
     @Test fun decodeByteArrayAndInSampleSize() {
-        val bytes = assets.open("papers/pique.webp").readBytes()
+        val bytes = File("${Repo.root}/app/src/main/res/mipmap-xxxhdpi/icon_foreground.png").readBytes()
+        val whole = assertNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+        assertTrue(inked(whole) > 0)
         val half = BitmapFactory.Options().apply { inSampleSize = 2 }
         val b = assertNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, half))
-        assertEquals(512, b.width)
+        assertEquals(whole.width / 2, b.width)
     }
 
-    @Test fun compressRoundTripsThroughPngAndJpeg() {
+    @Test fun compressRoundTripsThroughEachFormat() {
         val src = bitmap(16, 16, Color.rgb(10, 200, 30))
-        for (format in listOf(Bitmap.CompressFormat.PNG, Bitmap.CompressFormat.JPEG)) {
+        for (format in listOf(Bitmap.CompressFormat.PNG, Bitmap.CompressFormat.JPEG, Bitmap.CompressFormat.WEBP_LOSSY)) {
             val out = java.io.ByteArrayOutputStream()
             assertTrue(src.compress(format, 95, out))
             val back = assertNotNull(BitmapFactory.decodeByteArray(out.toByteArray(), 0, out.size()))
@@ -75,7 +68,7 @@ class AssetsAndTextTest {
 
     @Test fun everyBundledFontLoadsAndRenders() {
         val names = assets.list("fonts")!!
-        assertEquals(17, names.size)
+        assertEquals(FONTS, names.size)
         for (name in names) {
             val face = assertNotNull(Typeface.createFromAsset(assets, "fonts/$name"), name)
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = 28f; color = Color.BLACK }

@@ -19,8 +19,11 @@ expect class File {
     fun mkdirs(): Boolean
     fun delete(): Boolean
     fun length(): Long
+    /** Milliseconds since 1970; 0 where there is no file. */
+    fun lastModified(): Long
     /** The names in a folder, null where it is none or cannot be read. */
     fun list(): Array<String>?
+    fun listFiles(): Array<File>?
 }
 
 val File.name: String get() = getName()
@@ -33,6 +36,10 @@ expect fun File.readBytes(): ByteArray
 
 /** Replaces the file's content, creating it. */
 expect fun File.writeBytes(bytes: ByteArray)
+
+/** The file as UTF-8 text by lines, and text as the whole file, as kotlin.io's on the JVM. */
+fun File.readLines(): List<String> = readBytes().decodeToString().lines().let { if (it.last().isEmpty()) it.dropLast(1) else it }
+fun File.writeText(text: String) = writeBytes(text.encodeToByteArray())
 
 /** File.createTempFile(prefix, suffix, dir): a new empty file in `dir` with a name of its own. */
 expect fun createTempFile(prefix: String, suffix: String, dir: File): File
