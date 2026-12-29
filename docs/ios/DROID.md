@@ -57,5 +57,5 @@ insets (safe area) reach the app through droid's `WindowInsets` and the platform
 Files whose job is the Android platform itself are not compiled for iOS; the iOS app supplies its own classes with the
 same names and members, listed in `docs/ios/FORKS.md` with the reason for each: platform/ (AndroidFiles, AndroidSystem,
 Device, HttpFetch, Hyphens, ShareProvider, PdfDoc, Translation, OfflineVoice, AudioDecode), audio/ (PlaybackService,
-AndroidAudio, AudioFacts), store/ (SqlStorage on SQLite through a cinterop of `sqlite3.h`, Made). AndroidText and AndroidPen are
+AndroidAudio, AudioFacts, FastRows, FastHearing), store/ (SqlStorage on SQLite through a cinterop of `sqlite3.h`, Made). AndroidText and AndroidPen are
 shared and compile against droid.

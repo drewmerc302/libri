@@ -17,11 +17,13 @@ Everything under kit, page, ink, screens, shell, shared, and from platform/audio
 | platform/Hyphens.kt | Android hyphenation dictionaries | fork |
 | platform/OfflineVoice.kt | TextToSpeech engine | fork |
 | platform/AudioDecode.kt | MediaExtractor/MediaCodec/Media3 | fork |
+| platform/PacketDecode.kt, PieceDecode.kt, SoundFiles.kt, SoundSink.kt | MediaCodec and Media3 parts of AudioDecode | none: the AudioDecode fork reads through `PcmDecoder` |
 | platform/PdfDoc.kt | pdfium via JNI | fork |
 | platform/ShareProvider.kt | ContentProvider | fork |
 | platform/Translation.kt | ML Kit | fork |
 | store/SqlStorage.kt, store/Made.kt | android.database SQLite | forks |
 | audio/AndroidAudio.kt, PlaybackService.kt, AudioFacts.kt | Media3 service, MediaMetadataRetriever | forks |
+| audio/FastRows.kt, FastHearing.kt | a JNI library | forks over the same C, built in |
 
 ## Placeholders
 

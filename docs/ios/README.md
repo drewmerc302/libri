@@ -11,17 +11,21 @@ and whatever it needs on iOS is ported in the merge itself, so the branch always
 
 | Upstream | Merged into this branch | What the iOS side needed |
 |---|---|---|
+| Libri 104 to 107 (`c5ab4e1`, 2026-12-28) | `52ced7f`, 2026-12-29 | Pairing by sound and karaoke: core's new matching engine moved onto the port types, its C loops (`bead_rows.c`, `hearing.c`) built into the app from the same files, the decoding through AVFoundation, and locks that hold on Kotlin/Native. droid gained heat and charging state, a semaphore, `EnumMap` and files read as they stream. The new curl, slide and drawn papers came over as they are |
 | Libri 103 (`8d63ff7`, 2026-12-21) | `ae4042a`, 2026-12-21 | Nothing new to port. Settings moved: the E-ink note is now in Settings › General and the turn animation in Aa › Navigation, so the iOS changes to both moved with them |
 | Libri 102 (`3b0f7ab`, 2026-12-21) | `cbdb8c7`, 2026-12-21 | Word breaking for text selection with E-ink on, through Foundation; droid gained `Trace`, `Process` start times, frame metrics, `PathInterpolator`, `GradientDrawable`, text outlines and ScrollView keys; a Unicode class Kotlin/Native lacks (`\p{N}`) rewritten |
 | Android 13 support (`6b7f7c5`) | `a966097`, 2026-12-19 | Nothing beyond the merge |
 | README: downloads badge (`49ac9f5`, 2026-12-16) | the base of the port | |
 
-Up to date with upstream `main` as of 2026-12-21.
+Up to date with upstream `main` as of 2026-12-29.
 
 ## Fixes since the first push
 
 Newest first. Each one is in [DIVERGENCES.md](DIVERGENCES.md) where it changes behavior shared with Android.
 
+- **A freeze while a page is inked** (`9076249`): now and then the app stopped for good on a blank page. The ink thread
+  waited for the GPU inside a call the garbage collector waits for, while the GPU's answer waited behind a handler
+  the collector had stopped. The wait is now one the collector does not wait for. In the port since `ea6f8e7`.
 - **Page turns with E-ink on** (`baa5fd3`): a turn waited up to 4 seconds for the next page's ink, then changed the
   page with no motion, so over unbroken text it was hard to see that it had turned. On iOS a turn now starts at once
   and keeps the chosen slide or curl with E-ink on. Turns also take half as long again as on Android.
@@ -120,12 +124,12 @@ After editing `project.yml`, run `xcodegen generate` in `iosApp` and commit both
 
 | Suite | Tests |
 |---|---|
-| engine, JVM | 413 |
+| engine, JVM | 424 |
 | engine, iOS simulator | 15 |
-| core, JVM | 892 |
+| core, JVM | 969 |
 | core, iOS simulator | 22 |
-| droid, iOS simulator | 265 |
-| ios, iOS simulator | 115 |
+| droid, iOS simulator | 263 |
+| ios, iOS simulator | 117 |
 
 `.github/workflows/check.yml` runs the JVM tests and Android lint on Linux, and the iOS tests and the app build on macOS.
 
@@ -140,6 +144,9 @@ Seen working on an iPad simulator (the library, reader and reading settings also
   PDF and CBZ open and page; PDF zooms with a pinch.
 - **Audiobooks:** play, skip, speed, sleep timer (including end of chapter), next file, resume, the lock-screen Now
   Playing card, and the position saved when the app goes to the background or is closed.
+- **Read and listen:** a book paired with its audiobook by sound, listening from a chosen word, words lit as they are
+  read (a line under the sentence with E-ink on), and the page turning by itself. Tried with a short made-up book
+  read by a computer voice, not yet with a whole audiobook.
 - **The rest:** every Settings screen, Stats and Reviews, backup export and import, Open in Libri from Files.
 
 Known problems:
@@ -153,6 +160,7 @@ Known problems:
   and downloaded languages cannot be removed from inside the app.
 - **Audio:** iOS has no foreground service, so a headset's play button does nothing after the app is closed. Volume-key
   page turns work by polling the output volume.
+- **Pairing** runs only while iOS lets the app run: nothing keeps it going once Libri is in the background.
 - **Backup import** closes the app when it is done, since an iOS app cannot relaunch itself.
 - **A crash** freezes the app for a few seconds while the crash report is cleaned, because the report's regular
   expressions are slow on Kotlin/Native.

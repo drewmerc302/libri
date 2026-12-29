@@ -2,13 +2,14 @@
 
 Files whose job is the Android platform itself are not compiled for iOS. The iOS module (`ios/src/iosMain/kotlin/libri/app/audio`)
 declares the same classes (same package, name, constructor and public members), so `App.kt` (`audio = AndroidAudio(this)`,
-`audioFacts = AudioFacts(this, platform.files)`) and the screens compile unchanged.
+`audioFacts = AudioFacts(this)`) and the screens compile unchanged.
 
 | Android file | Why not shared | iOS backing | Differences |
 | --- | --- | --- | --- |
 | `AndroidAudio.kt` | Media3 `MediaController` to a service | `AndroidAudio.kt` (facade) over `PlayerCore.kt` (the state machine), `AvTransport.kt` (AVQueuePlayer, AVAudioSession), `NowPlaying.kt` (MPNowPlayingInfoCenter, MPRemoteCommandCenter), `AudioSupport.kt` (NSUserDefaults store, clock), `AudioUris.kt` | See below. |
-| `PlaybackService.kt` | Media3 `MediaSessionService`, ExoPlayer, notification | its behavior is `PlayerCore`; there is no class of this name on iOS (nothing in the shared sources names it except `AndroidAudio`) | See below. |
+| `PlaybackService.kt` | Media3 `MediaSessionService`, ExoPlayer, notification | its behavior is `PlayerCore`; an object of this name holds the player (`instance`) and hands on `moved`, which the shared sources ask for | See below. |
 | `AudioFacts.kt` | `MediaMetadataRetriever`, `android.net.Uri` | `AudioFacts.kt` over `AVURLAsset` (length, common metadata, chapter groups, artwork) | Extra `metadataOf(uri)` (title, artist, album, length, chapters, picture) and `AudioMetadata`; the three Android members are the same. FLAC and Ogg pictures are read only where AVFoundation reads them. |
+| `FastRows.kt`, `FastHearing.kt` | load the C loops of the pairing by sound from a JNI library | the same C files (`app/src/main/cpp`), compiled into the app by `beads.def` with a small stand-in for `jni.h` | No library to load, so the loops are always there. In a debug build on the simulator they are some 60 times as fast as the plain Kotlin. |
 | `PhoneVoice.kt` | not forked: it compiles unchanged against droid's `android.speech.tts.Voice` and the iOS `OfflineVoice` | the shared file | |
 
 ## Behavior reproduced (PlaybackService and AndroidAudio)
@@ -74,5 +75,6 @@ declares the same classes (same package, name, constructor and public members), 
 ## Shared files that compile against droid unchanged (not forked)
 
 `AudiobookSound.kt` (needs `libri.app.platform.AudioDecode`, a platform file), `ListenKeeper.kt` (`App`, `SystemClock`),
+`Filling.kt`, `MapPairing.kt`, `MapJump.kt`, `Maps.kt`, `SoundHeard.kt`, `BookText.kt` (the pairing by sound),
 `Pairs.kt`, `SyncBook.kt`, `SyncJump.kt` (`App`, `AudioDecode`, `PhoneVoice`), `PhoneVoice.kt` (`App`, `OfflineVoice`, droid's
 `Voice`): they use no Android class droid lacks apart from what is named above.

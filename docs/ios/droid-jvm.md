@@ -34,6 +34,8 @@ functions can only be reached without import from there.
 | --- | --- | --- |
 | java.nio.ByteBuffer, IntBuffer, ShortBuffer, FloatBuffer | byte array | core's ByteBuffer lacks absolute access, order and views; `duplicate()` resets the order to big endian as Java's; views snapshot the order at creation |
 | java.io.OutputStream | abstract, subtype of core's OutputStream (the JDK's own on the JVM) | values flow into core |
+| java.io.DataInputStream, DataOutputStream, BufferedInputStream, BufferedOutputStream, EOFException, RandomAccessFile | core's port streams, by alias | InputStream extends core's, and FileInputStream reads the file as it goes, not whole |
+| java.util.EnumMap, java.util.concurrent.Semaphore, kotlin.concurrent.thread | own | Semaphore over the same `Gate` |
 | java.io.InputStream, ByteArrayInputStream, ByteArrayOutputStream, FileInputStream, FileOutputStream, Writer, StringWriter, PrintWriter, FileNotFoundException | own | ByteArrayOutputStream is not the engine's (that one is not an OutputStream) |
 | java.util.Date | own | millisecond instant; `time` and `getTime()` |
 | java.util.Collections | object | synchronized* wrappers lock on the wrapper through the engine's per-object monitors |
