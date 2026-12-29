@@ -23,6 +23,8 @@ Up to date with upstream `main` as of 2026-12-29.
 
 Newest first. Each one is in [DIVERGENCES.md](DIVERGENCES.md) where it changes behavior shared with Android.
 
+- **Quick taps** (`a4512c3`): a second or third tap on "next" while a page was still turning was sometimes lost. The turn
+  was dropped when its page was not laid out the moment the one before ended; it now waits the few milliseconds.
 - **A freeze while a page is inked** (`9076249`): now and then the app stopped for good on a blank page. The ink thread
   waited for the GPU inside a call the garbage collector waits for, while the GPU's answer waited behind a handler
   the collector had stopped. The wait is now one the collector does not wait for. In the port since `ea6f8e7`.
