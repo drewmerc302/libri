@@ -18,8 +18,11 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       # :engine and :core are Kotlin Multiplatform modules: their JVM tests are jvmTest, not test.
-      - name: Tests
-        run: ./gradlew test jvmTest
+      # One after the other: side by side, the pairing's tests on both sides are too many for the runner, and time out.
+      - name: The app's tests
+        run: ./gradlew test
+      - name: Engine and core tests
+        run: ./gradlew jvmTest
       - name: Lint
         run: ./gradlew :app:lintDebug
 
